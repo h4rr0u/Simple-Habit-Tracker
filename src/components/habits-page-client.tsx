@@ -8,7 +8,7 @@ import {
   useState,
   type CSSProperties,
 } from "react";
-import { FilterX, Plus, Sparkles } from "lucide-react";
+import { FilterX, Plus, Search, Sparkles } from "lucide-react";
 import {
   DndContext,
   DragOverlay,
@@ -31,6 +31,7 @@ import { HabitFormDialog } from "@/components/habit-form-dialog";
 import { HabitTemplateGallery } from "@/components/habit-template-gallery";
 import { useLanguage } from "@/components/language-provider";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -44,6 +45,7 @@ import {
   HABIT_GRID_COLUMNS,
   resolveHabitMove,
 } from "@/lib/habit-grid";
+import { filterHabits } from "@/lib/habit-filter";
 import type { HabitTemplate } from "@/lib/templates";
 
 /**
@@ -102,6 +104,7 @@ export function HabitsPageClient({ today, cards }: HabitsPageClientProps) {
     null
   );
   const [category, setCategory] = useState(ALL_CATEGORIES);
+  const [query, setQuery] = useState("");
   // Local mirror of the server canvas so a dropped tile lands instantly.
   const [orderedCards, setOrderedCards] = useState<HabitCardData[]>(cards);
   const [isDragging, setIsDragging] = useState(false);
@@ -211,11 +214,23 @@ export function HabitsPageClient({ today, cards }: HabitsPageClientProps) {
   );
 
   const visibleCards = useMemo(
-    () =>
-      category === ALL_CATEGORIES
-        ? orderedCards
-        : orderedCards.filter((card) => card.habit.category === category),
-    [orderedCards, category]
+    () => {
+      const matchingIds = new Set(
+        filterHabits(
+          orderedCards.map((card) => ({
+            id: card.habit.id,
+            name: card.habit.name,
+            category: card.habit.category,
+          })),
+          query,
+          category,
+          ALL_CATEGORIES
+        ).map((habit) => habit.id)
+      );
+
+      return orderedCards.filter((card) => matchingIds.has(card.habit.id));
+    },
+    [orderedCards, category, query]
   );
 
   const handleDragStart = useCallback((event: DragStartEvent) => {
@@ -417,32 +432,49 @@ export function HabitsPageClient({ today, cards }: HabitsPageClientProps) {
         categories={categories}
       />
 
-      {categories.length > 0 && (
+      {cards.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-muted/30 p-2">
-          <span className="pl-1 text-sm text-muted-foreground">
-            {t("habits.filters.category")}
-          </span>
-          <Select value={category} onValueChange={setCategory}>
-            <SelectTrigger className="w-full sm:w-56" aria-label={t("habits.filters.category")}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL_CATEGORIES}>
-                {t("habits.filters.allCategories")}
-              </SelectItem>
-              {categories.map((value) => (
-                <SelectItem key={value} value={value}>
-                  {value}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <div className="relative min-w-0 flex-1 sm:max-w-sm">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={t("habits.filters.searchPlaceholder")}
+              aria-label={t("habits.filters.search")}
+              className="pl-9"
+            />
+          </div>
+          {categories.length > 0 && (
+            <>
+              <span className="pl-1 text-sm text-muted-foreground">
+                {t("habits.filters.category")}
+              </span>
+              <Select value={category} onValueChange={setCategory}>
+                <SelectTrigger className="w-full sm:w-56" aria-label={t("habits.filters.category")}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL_CATEGORIES}>
+                    {t("habits.filters.allCategories")}
+                  </SelectItem>
+                  {categories.map((value) => (
+                    <SelectItem key={value} value={value}>
+                      {value}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </>
+          )}
           <Button
             type="button"
             variant="ghost"
             size="sm"
-            disabled={category === ALL_CATEGORIES}
-            onClick={() => setCategory(ALL_CATEGORIES)}
+            disabled={category === ALL_CATEGORIES && query.length === 0}
+            onClick={() => {
+              setCategory(ALL_CATEGORIES);
+              setQuery("");
+            }}
           >
             <FilterX data-icon="inline-start" />
             {t("habits.filters.reset")}
@@ -480,7 +512,10 @@ export function HabitsPageClient({ today, cards }: HabitsPageClientProps) {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => setCategory(ALL_CATEGORIES)}
+            onClick={() => {
+              setCategory(ALL_CATEGORIES);
+              setQuery("");
+            }}
           >
             {t("habits.filters.reset")}
           </Button>
