@@ -5,8 +5,18 @@
   "nav.dashboard": "Dashboard",
   "nav.habits": "Habits",
   "nav.analytics": "Analytics",
+  "nav.profile": "Profile",
   "nav.settings": "Settings",
   "nav.language": "Language",
+
+  "profile.title": "Profile",
+  "profile.level": "Level",
+  "profile.xp": "Total XP",
+  "profile.progress": "Progress to next level",
+  "profile.completed": "Completed",
+  "profile.currentStreak": "Current best streak",
+  "profile.longestStreak": "Longest best streak",
+  "profile.empty": "No history yet. Complete a habit to start earning XP.",
 
   "common.save": "Save",
   "common.cancel": "Cancel",

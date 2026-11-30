@@ -9,6 +9,7 @@ import {
   Languages,
   LayoutDashboard,
   ListChecks,
+  UserRound,
   Settings,
 } from "lucide-react";
 
@@ -37,6 +38,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
+import { isProfileNavActive } from "@/lib/profile-route";
 
 const NAV_ITEMS: ReadonlyArray<{
   titleKey: TranslationKey;
@@ -46,6 +48,7 @@ const NAV_ITEMS: ReadonlyArray<{
   { titleKey: "nav.dashboard", href: "/", icon: LayoutDashboard },
   { titleKey: "nav.habits", href: "/habits", icon: ListChecks },
   { titleKey: "nav.analytics", href: "/analytics", icon: ChartColumn },
+  { titleKey: "nav.profile", href: "/profile", icon: UserRound },
   { titleKey: "nav.settings", href: "/settings", icon: Settings },
 ];
 
@@ -77,6 +80,8 @@ export function AppSidebar({ version }: { version: string }) {
                       isActive={
                         item.href === "/"
                           ? pathname === "/"
+                          : item.href === "/profile"
+                            ? isProfileNavActive(pathname, item.href)
                           : pathname.startsWith(item.href)
                       }
                       tooltip={title}

@@ -1,26 +1,23 @@
-import { format } from "date-fns";
+import { inArray } from "drizzle-orm";
 
-import { getCheckinsForRange, getFreezeHistories, listHabits } from "@/db/queries";
-import type { Checkin } from "@/db/schema";
-import { calculateProfileStats, type ProfileStats } from "@/lib/xp";
+import { db } from "@/db";
+import { checkins } from "@/db/schema";
+import {
+  getFreezeHistories,
+  listHabits,
+} from "@/db/queries";
+import {
+  calculateProfileStats,
+  type ProfileStats,
+} from "@/lib/xp";
 
-/**
- * Loads the persisted history of every habit, archived ones included, and
- * hands it to the pure {@link calculateProfileStats} engine.
- *
- * Read-only: it never settles freezes or writes check-ins, because opening the
- * profile page must not change the database.
- */
 export async function loadProfileStats(now: Date): Promise<ProfileStats> {
   const habits = await listHabits({ includeArchived: true });
-  const to = format(now, "yyyy-MM-dd");
-  const perHabit = await Promise.all(
-    habits.map((habit) =>
-      getCheckinsForRange(habit.id, format(habit.createdAt, "yyyy-MM-dd"), to)
-    )
-  );
-  const checkins: Checkin[] = perHabit.flat();
+  const habitIds = habits.map((habit) => habit.id);
+  const checkinRows = habitIds.length === 0
+    ? []
+    : await db.select().from(checkins).where(inArray(checkins.habitId, habitIds));
   const freezeHistories = await getFreezeHistories();
 
-  return calculateProfileStats(habits, checkins, freezeHistories, now);
+  return calculateProfileStats(habits, checkinRows, freezeHistories, now);
 }

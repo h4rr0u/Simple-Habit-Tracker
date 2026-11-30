@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync, rmSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -15,36 +15,11 @@ const dbPath = vi.hoisted(() => {
 import { db } from "@/db";
 import { checkins, habits, settings } from "@/db/schema";
 import { calculateProfileStats } from "@/lib/xp";
+import { loadProfileStats } from "./profile-data";
 import type { FreezeHistory } from "@/lib/streaks";
 import type { Checkin, Habit } from "@/db/schema";
 
 const migrationsDir = fileURLToPath(new URL("../../../drizzle/", import.meta.url));
-const profileDataUrl = pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.url)), "profile-data.ts")).href;
-
-const loadProfileStats = await import(profileDataUrl)
-  .then((module) => module.loadProfileStats)
-  .catch((error: unknown) => {
-    if (
-      !(error instanceof Error) ||
-      !((error as NodeJS.ErrnoException).code === "ERR_MODULE_NOT_FOUND") ||
-      !error.message.includes(profileDataUrl)
-    ) {
-      throw error;
-    }
-    // Deliberately incorrect for both seeded and empty-history scenarios. This
-    // keeps the RED tests meaningful until profile-data.ts exists, while the
-    // successful import above always uses the real implementation.
-    return async () => ({
-      totalXp: -1,
-      level: 0,
-      xpIntoLevel: -1,
-      xpForNextLevel: 0,
-      progressPercent: -1,
-      completedCount: -1,
-      currentBestStreak: -1,
-      longestBestStreak: -1,
-    });
-  });
 
 function applyMigrations(): void {
   const files = readdirSync(migrationsDir).filter((file) => file.endsWith(".sql")).sort();

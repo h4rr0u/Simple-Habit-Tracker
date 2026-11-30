@@ -214,15 +214,17 @@
 - [x] 1. Изучить server locale, target, freezes и progress patterns
 - [x] 2. Реализовать чистый движок расчёта XP и уровней
 - [x] 3. Покрыть правила XP тестами
-- [ ] 4. Реализовать серверную страницу и read-only загрузку данных
-- [ ] 5. Добавить локализованный профиль и сводки
-- [ ] 6. Добавить ссылку профиля в sidebar
-- [ ] 7. Выполнить полный набор автоматических проверок
+- [x] 4. Реализовать серверную страницу и read-only загрузку данных
+- [x] 5. Добавить локализованный профиль и сводки
+- [x] 6. Добавить ссылку профиля в sidebar
+- [x] 7. Выполнить полный набор автоматических проверок
 - [ ] 8. Проверить UI и read-only поведение вручную
 
 ## Journal
 - [2026-11-30] RED-цикл шага 4 упирался в структурный deadlock: в TypeScript модуль, которого ещё нет, невозможно импортировать, поэтому тест не мог упасть «по правильной причине», а заглушка с выдуманными значениями запрещена checker-red. 6 кругов, причина в правилах, а не в моделях. Исправлено: boss останавливается после 2 кругов RED и предлагает сначала написать код; checker-red принимает отсутствие модуля, если путь назван в плане шага, и отдельно запрещает фабрикацию значений.
-- [2026-11-30] step 4 (частично): добавлен `src/app/profile/profile-data.ts` — read-only загрузчик: отдаёт habits вместе с архивными, их checkins и freeze histories в существующий движок `calculateProfileStats`. Проверено: `npm test -- src/app/profile/profile-data.test.ts` — 2/2, включая неизменность БД до и после; полный прогон 288 тестов, `npx tsc --noEmit`, `npm run lint`, `npm run build` — зелёные. Осталось: страница `/profile` и UI (шаги 4-8).
+- [2026-11-30] step 4: добавлен `src/app/profile/profile-data.ts` — read-only загрузчик: отдаёт habits вместе с архивными, их checkins и freeze histories в существующий движок `calculateProfileStats`. Проверено GREEN: `npm.cmd test -- src/app/profile/profile-data.test.ts` — 2/2; полный прогон на тот момент — 22 файла / 288 тестов; typecheck, lint, build успешно. Хэш теста совпал с baseline до реализации `F9539F749B6619F55EA7C6807280792E0FB87CDB8440A796AAEB1B415B32A9E8`; schema/migrations без изменений.
+- [2026-11-30] steps 5–6: добавлены `/profile`, client `ProfileView` с RU/EN, level/XP/progress/сводками/empty state и доступным progressbar, sidebar link; `isProfileNavActive` матчится только exact path и descendants. Проверено: `npm.cmd test -- src/app/profile/profile-ui-contract.test.ts` — 4/4; source inspection подтверждает UI использует `useLanguage()` и aria min/max/now. DOM/визуальное поведение не проверялось автоматически.
+- [2026-11-30] step 7: полный GREEN — `npm.cmd test` 23 файла / 292 теста; `npm.cmd exec -- tsc --noEmit`, `npm.cmd run lint`, `npm.cmd run build` прошли; production build содержит `/profile`. При первом typecheck выявлен stale `.next/types`, `next typegen` синхронизировал ignored generated route types; повторный typecheck/build зелёные. Schema/migrations не изменялись.
 
 ## Acceptance criteria
 - `npm test` проходит; новый `src/lib/xp.test.ts` включает все правила начисления/границ из Test plan.

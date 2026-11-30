@@ -5,8 +5,18 @@
   "nav.dashboard": "Главная",
   "nav.habits": "Привычки",
   "nav.analytics": "Аналитика",
+  "nav.profile": "Профиль",
   "nav.settings": "Настройки",
   "nav.language": "Язык",
+
+  "profile.title": "Профиль",
+  "profile.level": "Уровень",
+  "profile.xp": "Всего XP",
+  "profile.progress": "Прогресс до следующего уровня",
+  "profile.completed": "Выполнено",
+  "profile.currentStreak": "Текущая лучшая серия",
+  "profile.longestStreak": "Самая длинная серия",
+  "profile.empty": "Истории пока нет. Выполните привычку, чтобы начать получать XP.",
 
   "common.save": "Сохранить",
   "common.cancel": "Отмена",
