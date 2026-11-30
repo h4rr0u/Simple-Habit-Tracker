@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-01
+
+This release adds a profile with history-based XP and levels, plus name search
+on the habits page. Existing data is preserved; no database migration is required.
+
+### Added
+
+- **Profile and levels** — visit `/profile` to see lifetime XP, level progress, completed habits and streak summaries. XP is calculated from your existing history; no separate XP data is stored.
+- **Habit name search** — find habits by name on `/habits`; search works together with the category filter.
+
 ## [1.1.0] - 2026-11-22
 
 The second public release. The database schema only gained additive columns, so
@@ -80,5 +90,6 @@ start.
 
 - Initial release.
 
+[1.2.0]: https://github.com/h4rr0u/Simple-Habit-Tracker/releases/tag/v1.2.0
 [1.1.0]: https://github.com/h4rr0u/Simple-Habit-Tracker/releases/tag/v1.1.0
 [1.0.0]: https://github.com/h4rr0u/Simple-Habit-Tracker/releases/tag/v1.0.0

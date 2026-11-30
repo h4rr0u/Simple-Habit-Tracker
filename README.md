@@ -73,6 +73,10 @@ palettes (violet, emerald, orange, rose). Everything is switchable in
 - **Habit templates** — 10 ready-made habits for health, mindfulness, learning
   and productivity.
 - **Categories and tags** — organize habits and filter the grid by category.
+- **Habit name search** — quickly find habits by name; combine search with the
+  category filter.
+- **Profile and levels** — see history-based XP, level progress, completed habits
+  and streak records on `/profile`; XP is calculated without storing extra data.
 - **Free-form grid** — a 4-column drag-and-drop canvas; cards snap to cells and
   empty cells are preserved.
 - **Smooth motion** — framer-motion transitions for cards, dialogs, progress and
