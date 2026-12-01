@@ -2,7 +2,7 @@ import type { HabitType } from "@/db/schema";
 import type { Schedule } from "@/types/schedule";
 
 /**
- * JSON backup format (version 1) used by the export/import feature in
+ * JSON backup format (version 2) used by the export/import feature in
  * /settings. Timestamps are ISO strings so the file is plain JSON, and the
  * import action re-parses them into Dates before touching the database.
  */
@@ -18,6 +18,10 @@ export interface BackupHabit {
   targetValue: number | null;
   unit: string | null;
   freezeBank: number;
+  category: string | null;
+  tags: string[] | null;
+  positionX: number;
+  positionY: number;
   createdAt: string;
   archivedAt: string | null;
 }
@@ -46,10 +50,35 @@ export interface BackupSetting {
   value: unknown;
 }
 
+export interface BackupReminderLog {
+  id: number;
+  reminderId: number | null;
+  habitId: number;
+  date: string;
+  sentAt: string;
+  tappedAt: string | null;
+}
+
+export interface BackupUserPreferences {
+  id: number;
+  language: "ru" | "en";
+}
+
 export interface BackupFile {
-  version: 1;
+  version: 2;
   exportedAt: string;
   habits: BackupHabit[];
+  checkins: BackupCheckin[];
+  reminders: BackupReminder[];
+  reminderLog: BackupReminderLog[];
+  settings: BackupSetting[];
+  userPreferences: BackupUserPreferences[];
+}
+
+export interface BackupV1File {
+  version: 1;
+  exportedAt: string;
+  habits: Omit<BackupHabit, "category" | "tags" | "positionX" | "positionY">[];
   checkins: BackupCheckin[];
   reminders: BackupReminder[];
   settings: BackupSetting[];

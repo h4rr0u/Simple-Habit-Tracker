@@ -12,12 +12,15 @@ import {
   reminders,
   settings,
   habitTypeEnum,
+  userPreferences,
 } from "@/db/schema";
 import type {
   BackupCheckin,
   BackupFile,
   BackupHabit,
+  BackupReminderLog,
   BackupReminder,
+  BackupUserPreferences,
 } from "@/types/backup";
 
 /**
@@ -25,9 +28,6 @@ import type {
  * /settings. Same contract as the other actions — Zod-validated input
  * returning `{ ok: true, data } | { ok: false, error }`.
  *
- * The backup contains habits, check-ins, reminders and settings. The
- * reminder_log table is deliberately excluded: it is derived delivery state,
- * and a restored database simply starts sending reminders again.
  */
 
 /** Flattens a ZodError into a single human-readable message. */
@@ -88,7 +88,7 @@ const backupSettingSchema = z.object({
   value: z.unknown(),
 });
 
-const backupFileSchema = z.object({
+const backupV1FileSchema = z.object({
   version: z.literal(1),
   exportedAt: z.string().min(1),
   habits: z.array(backupHabitSchema).default([]),
@@ -117,6 +117,10 @@ function toBackupHabit(habit: typeof habits.$inferSelect): BackupHabit {
     targetValue: habit.targetValue,
     unit: habit.unit,
     freezeBank: habit.freezeBank,
+    category: habit.category,
+    tags: habit.tags,
+    positionX: habit.positionX,
+    positionY: habit.positionY,
     createdAt: habit.createdAt.toISOString(),
     archivedAt: habit.archivedAt ? habit.archivedAt.toISOString() : null,
   };
@@ -147,29 +151,54 @@ function toBackupReminder(
   };
 }
 
+function toBackupReminderLog(
+  row: typeof reminderLog.$inferSelect
+): BackupReminderLog {
+  return {
+    id: row.id,
+    reminderId: row.reminderId,
+    habitId: row.habitId,
+    date: row.date,
+    sentAt: row.sentAt.toISOString(),
+    tappedAt: row.tappedAt ? row.tappedAt.toISOString() : null,
+  };
+}
+
+function toBackupUserPreferences(
+  row: typeof userPreferences.$inferSelect
+): BackupUserPreferences {
+  return {
+    id: row.id,
+    language: row.language,
+  };
+}
+
 /** Returns every table as a versioned JSON-safe backup object. */
 export async function exportDataAction(): Promise<ActionResult<BackupFile>> {
   try {
-    const [habitRows, checkinRows, reminderRows, settingRows] =
-      await Promise.all([
-        db.select().from(habits),
-        db.select().from(checkins),
-        db.select().from(reminders),
-        db.select().from(settings),
-      ]);
+    const snapshot = db.transaction((tx) => ({
+      habitRows: tx.select().from(habits).all(),
+      checkinRows: tx.select().from(checkins).all(),
+      reminderRows: tx.select().from(reminders).all(),
+      reminderLogRows: tx.select().from(reminderLog).all(),
+      settingRows: tx.select().from(settings).all(),
+      userPreferencesRows: tx.select().from(userPreferences).all(),
+    }));
 
     return {
       ok: true,
       data: {
-        version: 1,
+        version: 2,
         exportedAt: new Date().toISOString(),
-        habits: habitRows.map(toBackupHabit),
-        checkins: checkinRows.map(toBackupCheckin),
-        reminders: reminderRows.map(toBackupReminder),
-        settings: settingRows.map((row) => ({
+        habits: snapshot.habitRows.map(toBackupHabit),
+        checkins: snapshot.checkinRows.map(toBackupCheckin),
+        reminders: snapshot.reminderRows.map(toBackupReminder),
+        reminderLog: snapshot.reminderLogRows.map(toBackupReminderLog),
+        settings: snapshot.settingRows.map((row) => ({
           key: row.key,
           value: row.value,
         })),
+        userPreferences: snapshot.userPreferencesRows.map(toBackupUserPreferences),
       },
     };
   } catch (error) {
@@ -206,7 +235,7 @@ export async function importDataAction(
     return { ok: false, error: "Backup file is not valid JSON" };
   }
 
-  const parsed = backupFileSchema.safeParse(raw);
+  const parsed = backupV1FileSchema.safeParse(raw);
   if (!parsed.success) {
     return {
       ok: false,
