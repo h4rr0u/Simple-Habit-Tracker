@@ -22,6 +22,7 @@ import type {
   BackupReminder,
   BackupUserPreferences,
 } from "@/types/backup";
+import { HABIT_GRID_COLUMNS } from "@/lib/habit-grid";
 
 /**
  * Server Actions for full-data export / import (backups and migration) in
@@ -49,7 +50,7 @@ const scheduleSchema = z.object({
   intervalDays: z.number().int().min(1).max(366).optional(),
 });
 
-const backupHabitSchema = z.object({
+const backupHabitV1Schema = z.object({
   id: z.number().int().positive(),
   name: z.string().min(1).max(200),
   description: z.string().max(2000).nullable().default(null),
@@ -62,6 +63,13 @@ const backupHabitSchema = z.object({
   freezeBank: z.number().int().min(0).max(99).default(0),
   createdAt: z.coerce.date(),
   archivedAt: z.coerce.date().nullable().default(null),
+});
+
+const backupHabitV2Schema = backupHabitV1Schema.extend({
+  category: z.string().max(50).nullable().default(null),
+  tags: z.array(z.string().max(20)).default([]),
+  positionX: z.number().int().min(0).max(HABIT_GRID_COLUMNS - 1),
+  positionY: z.number().int().min(0),
 });
 
 const backupCheckinSchema = z.object({
@@ -88,14 +96,46 @@ const backupSettingSchema = z.object({
   value: z.unknown(),
 });
 
+const backupReminderLogSchema = z.object({
+  id: z.number().int().positive(),
+  reminderId: z.number().int().positive().nullable(),
+  habitId: z.number().int().positive(),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be YYYY-MM-DD"),
+  sentAt: z.coerce.date(),
+  tappedAt: z.coerce.date().nullable(),
+});
+
+const backupUserPreferencesSchema = z.object({
+  id: z.number().int().positive(),
+  language: z.enum(["ru", "en"]),
+});
+
 const backupV1FileSchema = z.object({
   version: z.literal(1),
   exportedAt: z.string().min(1),
-  habits: z.array(backupHabitSchema).default([]),
+  habits: z.array(backupHabitV1Schema).default([]),
   checkins: z.array(backupCheckinSchema).default([]),
   reminders: z.array(backupReminderSchema).default([]),
+  reminderLog: z.array(backupReminderLogSchema).default([]),
   settings: z.array(backupSettingSchema).default([]),
+  userPreferences: z.array(backupUserPreferencesSchema).default([]),
 });
+
+const backupV2FileSchema = z.object({
+  version: z.literal(2),
+  exportedAt: z.string().min(1),
+  habits: z.array(backupHabitV2Schema).default([]),
+  checkins: z.array(backupCheckinSchema).default([]),
+  reminders: z.array(backupReminderSchema).default([]),
+  reminderLog: z.array(backupReminderLogSchema).default([]),
+  settings: z.array(backupSettingSchema).default([]),
+  userPreferences: z.array(backupUserPreferencesSchema).default([]),
+});
+
+const backupFileSchema = z.discriminatedUnion("version", [
+  backupV1FileSchema,
+  backupV2FileSchema,
+]);
 
 const importInputSchema = z.object({
   /** Raw contents of the uploaded backup file. */
@@ -220,7 +260,9 @@ export async function importDataAction(
     habits: number;
     checkins: number;
     reminders: number;
+    reminderLog: number;
     settings: number;
+    userPreferences: number;
   }>
 > {
   const parsedInput = importInputSchema.safeParse(input);
@@ -235,7 +277,7 @@ export async function importDataAction(
     return { ok: false, error: "Backup file is not valid JSON" };
   }
 
-  const parsed = backupV1FileSchema.safeParse(raw);
+  const parsed = backupFileSchema.safeParse(raw);
   if (!parsed.success) {
     return {
       ok: false,
@@ -244,10 +286,21 @@ export async function importDataAction(
   }
   const data = parsed.data;
 
+  if (data.version === 2) {
+    const cells = new Set<string>();
+    for (const habit of data.habits) {
+      const cell = `${habit.positionX}:${habit.positionY}`;
+      if (cells.has(cell)) {
+        return { ok: false, error: "Backup contains duplicate habit grid cells" };
+      }
+      cells.add(cell);
+    }
+  }
+
   // Foreign keys would reject orphans mid-transaction; fail early with a
   // clear message instead.
   const habitIds = new Set(data.habits.map((habit) => habit.id));
-  const orphan = [...data.checkins, ...data.reminders].find(
+  const orphan = [...data.checkins, ...data.reminders, ...data.reminderLog].find(
     (row) => !habitIds.has(row.habitId)
   );
   if (orphan) {
@@ -255,6 +308,19 @@ export async function importDataAction(
       ok: false,
       error: `Backup references habit ${orphan.habitId} which is not in the file`,
     };
+  }
+
+  {
+    const reminderIds = new Set(data.reminders.map((reminder) => reminder.id));
+    const orphanLog = data.reminderLog.find(
+      (row) => row.reminderId !== null && !reminderIds.has(row.reminderId)
+    );
+    if (orphanLog) {
+      return {
+        ok: false,
+        error: `Backup references reminder ${orphanLog.reminderId} which is not in the file`,
+      };
+    }
   }
 
   try {
@@ -266,6 +332,7 @@ export async function importDataAction(
       tx.delete(reminders).run();
       tx.delete(habits).run();
       tx.delete(settings).run();
+      tx.delete(userPreferences).run();
 
       if (data.habits.length > 0) {
         tx.insert(habits).values(data.habits).run();
@@ -276,6 +343,9 @@ export async function importDataAction(
       if (data.reminders.length > 0) {
         tx.insert(reminders).values(data.reminders).run();
       }
+      if (data.reminderLog.length > 0) {
+        tx.insert(reminderLog).values(data.reminderLog).run();
+      }
       const settingsRows = data.settings.filter(
         (row) => row.value !== undefined && row.value !== null
       );
@@ -284,6 +354,9 @@ export async function importDataAction(
           .insert(settings)
           .values(settingsRows.map((row) => ({ key: row.key, value: row.value })))
           .run();
+      }
+      if (data.userPreferences.length > 0) {
+        tx.insert(userPreferences).values(data.userPreferences).run();
       }
     }, { behavior: "immediate" });
   } catch (error) {
@@ -297,7 +370,9 @@ export async function importDataAction(
       habits: data.habits.length,
       checkins: data.checkins.length,
       reminders: data.reminders.length,
+      reminderLog: data.reminderLog.length,
       settings: data.settings.length,
+      userPreferences: data.userPreferences.length,
     },
   };
 }
