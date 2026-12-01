@@ -22,7 +22,7 @@ import type {
   BackupReminder,
   BackupUserPreferences,
 } from "@/types/backup";
-import { HABIT_GRID_COLUMNS } from "@/lib/habit-grid";
+import { HABIT_GRID_COLUMNS, nextFreeCell } from "@/lib/habit-grid";
 
 /**
  * Server Actions for full-data export / import (backups and migration) in
@@ -50,7 +50,7 @@ const scheduleSchema = z.object({
   intervalDays: z.number().int().min(1).max(366).optional(),
 });
 
-const backupHabitV1Schema = z.object({
+const backupHabitBaseSchema = z.object({
   id: z.number().int().positive(),
   name: z.string().min(1).max(200),
   description: z.string().max(2000).nullable().default(null),
@@ -61,11 +61,22 @@ const backupHabitV1Schema = z.object({
   targetValue: z.number().int().min(0).nullable().default(null),
   unit: z.string().max(32).nullable().default(null),
   freezeBank: z.number().int().min(0).max(99).default(0),
+  positionX: z.number().int().min(0).max(HABIT_GRID_COLUMNS - 1).optional(),
+  positionY: z.number().int().min(0).optional(),
   createdAt: z.coerce.date(),
   archivedAt: z.coerce.date().nullable().default(null),
 });
 
-const backupHabitV2Schema = backupHabitV1Schema.extend({
+const backupHabitV1Schema = backupHabitBaseSchema.superRefine((habit, context) => {
+  if ((habit.positionX === undefined) !== (habit.positionY === undefined)) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "Legacy habit grid coordinates must include both positionX and positionY",
+    });
+  }
+});
+
+const backupHabitV2Schema = backupHabitBaseSchema.extend({
   category: z.string().max(50).nullable().default(null),
   tags: z.array(z.string().max(20)).default([]),
   positionX: z.number().int().min(0).max(HABIT_GRID_COLUMNS - 1),
@@ -295,7 +306,44 @@ export async function importDataAction(
       }
       cells.add(cell);
     }
+  } else {
+    const cells = new Set<string>();
+    for (const habit of data.habits) {
+      if (habit.positionX === undefined || habit.positionY === undefined) continue;
+      const cell = `${habit.positionX}:${habit.positionY}`;
+      if (cells.has(cell)) {
+        return { ok: false, error: "Backup contains duplicate habit grid cells" };
+      }
+      cells.add(cell);
+    }
   }
+
+  const habitsToInsert = data.version === 1
+    ? (() => {
+        const cells = new Set<string>();
+        const placed = data.habits.map((habit) => {
+          if (habit.positionX === undefined || habit.positionY === undefined) {
+            return null;
+          }
+          const cell = `${habit.positionX}:${habit.positionY}`;
+          cells.add(cell);
+          return { positionX: habit.positionX, positionY: habit.positionY };
+        });
+
+        return data.habits.map((habit, index) => {
+          const position = placed[index] ?? (() => {
+            const next = nextFreeCell([...cells].map((cell) => {
+              const [x, y] = cell.split(":").map(Number);
+              return { positionX: x, positionY: y };
+            }));
+            cells.add(`${next.x}:${next.y}`);
+            return { positionX: next.x, positionY: next.y };
+          })();
+          const { positionX: _positionX, positionY: _positionY, ...legacyHabit } = habit;
+          return { ...legacyHabit, category: null, tags: [], ...position };
+        });
+      })()
+    : data.habits;
 
   // Foreign keys would reject orphans mid-transaction; fail early with a
   // clear message instead.
@@ -334,8 +382,8 @@ export async function importDataAction(
       tx.delete(settings).run();
       tx.delete(userPreferences).run();
 
-      if (data.habits.length > 0) {
-        tx.insert(habits).values(data.habits).run();
+       if (habitsToInsert.length > 0) {
+         tx.insert(habits).values(habitsToInsert).run();
       }
       if (data.checkins.length > 0) {
         tx.insert(checkins).values(data.checkins).run();
