@@ -1,6 +1,6 @@
 {
   "name": "habit-tracker",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Local-first habit tracker with flexible schedules, soft streaks, analytics and an optional Telegram bot.",
   "keywords": [
     "habit-tracker",

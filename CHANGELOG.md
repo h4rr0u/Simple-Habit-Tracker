@@ -5,6 +5,35 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - 2026-12-05
+
+This release introduces backup format v2 for full-data export/import. Existing
+backups and data are preserved; no database migration is required.
+
+### Added
+
+- **Full-data JSON backups (format v2)** — one-click export of everything
+  (habits, check-ins, reminders, reminder log, settings, language) to a single
+  JSON file in **Settings → Data**, and import that replaces the whole database
+  in one transaction. Habit ids are preserved, so history keeps pointing at the
+  same habits, and grid positions, categories and tags are included.
+- **Legacy backup import** — v1 backup files still import: habits without grid
+  coordinates are placed into the first free canvas cells, with duplicate-cell
+  and orphaned-reference checks that reject a broken file before anything is
+  written.
+
+### Fixed
+
+- Habit correlations no longer depend on habit input order, never return
+  non-finite probabilities, and use the usable direction of a pair when the
+  other side has too few samples.
+- XP calculation for negative habits now honours specific-day, flexible,
+  weekly and creation-anchored schedules, excludes the current unfinished day,
+  and no longer counts weeks that began before the habit was created.
+- Longest-streak bonuses no longer extend historical records through freeze
+  gaps, and weekly check-in dates are sorted and deduplicated like other
+  schedule modes.
+
 ## [1.2.0] - 2026-12-01
 
 This release adds a profile with history-based XP and levels, plus name search
@@ -90,6 +119,7 @@ start.
 
 - Initial release.
 
+[1.3.0]: https://github.com/h4rr0u/Simple-Habit-Tracker/releases/tag/v1.3.0
 [1.2.0]: https://github.com/h4rr0u/Simple-Habit-Tracker/releases/tag/v1.2.0
 [1.1.0]: https://github.com/h4rr0u/Simple-Habit-Tracker/releases/tag/v1.1.0
 [1.0.0]: https://github.com/h4rr0u/Simple-Habit-Tracker/releases/tag/v1.0.0

@@ -16,7 +16,7 @@ Telegram bot. Everything runs on your machine: SQLite storage, no accounts, no c
 
 [![Support](https://img.shields.io/badge/💖_Support_the_author-FF5E5B?style=for-the-badge)](https://www.donationalerts.com/r/h4rr0u)
 
-**Current version: v1.1.0**
+**Current version: v1.3.0**
 
 ## Contents
 

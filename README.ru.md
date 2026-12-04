@@ -17,7 +17,7 @@ Telegram-ботом. Всё работает на вашем компьютер�
 
 [![Support](https://img.shields.io/badge/💖_Поддержать_автора-FF5E5B?style=for-the-badge)](https://www.donationalerts.com/r/h4rr0u)
 
-**Текущая версия: v1.1.0**
+**Текущая версия: v1.3.0**
 
 ## Содержание
 
