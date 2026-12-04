@@ -162,12 +162,16 @@ const setCheckinValueSchema = z.object({
  * Actions are also called from the standalone Telegram bot process, where
  * there is no Next.js request/static-generation store; revalidation is a
  * web-only concern, so it is skipped there instead of failing the mutation.
+ *
+ * @param habitId When known, revalidates that habit's detail page as well.
  */
-function revalidateDashboard(): void {
+function revalidateDashboard(habitId?: number): void {
   try {
     revalidatePath("/");
     revalidatePath("/habits");
-    revalidatePath("/habits/[id]", "page");
+    if (habitId !== undefined) {
+      revalidatePath(`/habits/${habitId}`, "page");
+    }
     revalidatePath("/analytics");
     revalidatePath("/settings");
   } catch {
@@ -201,7 +205,7 @@ export async function createHabitAction(
       tags: data.tags ?? [],
       freezeBank: data.freezeBank,
     });
-    revalidateDashboard();
+    revalidateDashboard(habit.id);
     return { ok: true, data: habit };
   } catch (error) {
     return { ok: false, error: toErrorMessage(error) };
@@ -238,7 +242,7 @@ export async function updateHabitAction(
     if (!habit) {
       return { ok: false, error: `Habit ${id} not found` };
     }
-    revalidateDashboard();
+    revalidateDashboard(id);
     return { ok: true, data: habit };
   } catch (error) {
     return { ok: false, error: toErrorMessage(error) };
@@ -259,7 +263,7 @@ export async function archiveHabitAction(
     if (!habit) {
       return { ok: false, error: `Habit ${parsed.data.id} not found` };
     }
-    revalidateDashboard();
+    revalidateDashboard(parsed.data.id);
     return { ok: true, data: habit };
   } catch (error) {
     return { ok: false, error: toErrorMessage(error) };
@@ -318,7 +322,7 @@ export async function toggleCheckinAction(
     }
     const result = await toggleCheckin(habitId, date, value ?? undefined);
     await syncHabitFreezes(habitId);
-    revalidateDashboard();
+    revalidateDashboard(habitId);
     return { ok: true, data: result };
   } catch (error) {
     return { ok: false, error: toErrorMessage(error) };
@@ -347,7 +351,7 @@ export async function incrementCheckinAction(
 
     const value = await incrementCheckin(habitId, date, habit.targetValue);
     await syncHabitFreezes(habitId);
-    revalidateDashboard();
+    revalidateDashboard(habitId);
     return { ok: true, data: value };
   } catch (error) {
     return { ok: false, error: toErrorMessage(error) };
@@ -389,7 +393,7 @@ export async function incrementReminderCheckinAction(
 
     const value = await incrementCheckin(habitId, date, habit.targetValue);
     await syncHabitFreezes(habitId);
-    revalidateDashboard();
+    revalidateDashboard(habitId);
     return { ok: true, data: value };
   } catch (error) {
     return { ok: false, error: toErrorMessage(error) };
@@ -413,7 +417,7 @@ export async function setCheckinValueAction(
     }
     const result = await upsertCheckin(habitId, date, value ?? null);
     await syncHabitFreezes(habitId);
-    revalidateDashboard();
+    revalidateDashboard(habitId);
     return { ok: true, data: result };
   } catch (error) {
     return { ok: false, error: toErrorMessage(error) };

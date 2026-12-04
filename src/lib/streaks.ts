@@ -93,11 +93,17 @@ function weekKeyOf(date: Date): string {
 
 /** Lexicographically smallest ISO day key (ISO keys sort chronologically). */
 function minDateKey(checkins: StreakCheckin[]): string {
+  if (checkins.length === 0) {
+    throw new Error("minDateKey requires at least one check-in");
+  }
   return checkins.reduce((min, c) => (c.date < min ? c.date : min), checkins[0].date);
 }
 
 /** Lexicographically largest ISO day key. */
 function maxDateKey(checkins: StreakCheckin[]): string {
+  if (checkins.length === 0) {
+    throw new Error("maxDateKey requires at least one check-in");
+  }
   return checkins.reduce((max, c) => (c.date > max ? c.date : max), checkins[0].date);
 }
 

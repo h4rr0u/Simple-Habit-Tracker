@@ -16,6 +16,10 @@ const calculateProfileStats = await import("./xp")
     longestBestStreak: 0,
   }));
 
+const effectiveCheckins = await import("./xp")
+  .then((module) => module.effectiveCheckins)
+  .catch(() => () => ({ dates: [], streakDates: [] }));
+
 const NOW = new Date(2025, 10, 10, 12);
 const CREATED = new Date(2025, 10, 1);
 
@@ -239,6 +243,19 @@ describe("calculateProfileStats", () => {
     expect(result.level).toBe(level);
     expect(result.xpIntoLevel).toBe(into);
     expect(result.xpForNextLevel).toBe(threshold);
+  });
+
+  it("sorts and dedupes weekly check-in dates like other schedule modes", () => {
+    const weekly = habit({ schedule: { mode: "weekly", timesPerWeek: 3 } });
+    const rows = [
+      checkin("2025-11-05"),
+      checkin("2025-11-02"),
+      checkin("2025-11-05"),
+      checkin("2025-11-03"),
+    ];
+    const result = effectiveCheckins(weekly, rows, NOW);
+    expect(result.dates).toEqual(["2025-11-02", "2025-11-03", "2025-11-05"]);
+    expect(result.streakDates).toEqual(result.dates);
   });
 
   it.each([

@@ -102,6 +102,30 @@ describe("buildDayContributions", () => {
     expect(days.map((d) => d.completed)).toEqual([1, 1, 0]);
   });
 
+  it("caps weekly completed units at the quota at the boundary", () => {
+    const weekly: Schedule = { mode: "weekly", timesPerWeek: 3 };
+    const weekStart = new Date(2025, 10, 3);
+    const weekEnd = new Date(2025, 10, 9);
+
+    // Exactly the quota: every check-in earns a unit.
+    const atQuota = [3, 4, 5].map((d) => checkin({ date: key(2025, 11, d) }));
+    const atQuotaDays = buildDayContributions(
+      [buildHabitHistory(habit({ schedule: weekly }), atQuota)],
+      weekStart,
+      weekEnd
+    );
+    expect(atQuotaDays.map((d) => d.completed)).toEqual([1, 1, 1, 0, 0, 0, 0]);
+
+    // Quota + 1: the extra check-in earns no additional credit.
+    const overQuota = [3, 4, 5, 6].map((d) => checkin({ date: key(2025, 11, d) }));
+    const overQuotaDays = buildDayContributions(
+      [buildHabitHistory(habit({ schedule: weekly }), overQuota)],
+      weekStart,
+      weekEnd
+    );
+    expect(overQuotaDays.map((d) => d.completed)).toEqual([1, 1, 1, 0, 0, 0, 0]);
+  });
+
   it("returns zeros when no habits are given", () => {
     const days = buildDayContributions([], FROM, TO);
     expect(days.map((d) => d.scheduled)).toEqual([0, 0, 0]);

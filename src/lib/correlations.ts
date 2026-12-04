@@ -233,16 +233,22 @@ export function computeCorrelations(
         backward.otherDays >= minSamples;
       if (!forwardUsable && !backwardUsable) continue;
 
-      const forwardDelta = forwardUsable
-        ? forward.pTargetGivenCondition - forward.pTargetGivenNotCondition
-        : Number.NEGATIVE_INFINITY;
-      const backwardDelta = backwardUsable
-        ? backward.pTargetGivenCondition - backward.pTargetGivenNotCondition
-        : Number.NEGATIVE_INFINITY;
+      // Pick a usable direction explicitly: with only one side usable, that
+      // side is the answer; with both, the larger absolute delta wins.
+      let useForward: boolean;
+      if (forwardUsable && backwardUsable) {
+        const forwardDelta =
+          forward.pTargetGivenCondition - forward.pTargetGivenNotCondition;
+        const backwardDelta =
+          backward.pTargetGivenCondition - backward.pTargetGivenNotCondition;
+        useForward = Math.abs(forwardDelta) >= Math.abs(backwardDelta);
+      } else {
+        useForward = forwardUsable;
+      }
 
-      const useForward = Math.abs(forwardDelta) >= Math.abs(backwardDelta);
       const stats = useForward ? forward : backward;
-      const delta = useForward ? forwardDelta : backwardDelta;
+      const delta =
+        stats.pTargetGivenCondition - stats.pTargetGivenNotCondition;
 
       if (delta > threshold || delta < -threshold) {
         const condition = useForward ? habitA : habitB;

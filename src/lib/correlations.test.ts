@@ -192,4 +192,68 @@ describe("computeCorrelations", () => {
 
     expect(result.positive).toHaveLength(3);
   });
+
+  it("uses the only usable direction when the other side has too few samples", () => {
+    const rows = [];
+    for (let day = 1; day <= 2; day++) rows.push(checkin(1, day));
+    for (let day = 1; day <= 7; day++) rows.push(checkin(2, day));
+
+    // A→B: only 2 condition days (< minSamples 3), unusable.
+    // B→A: 7 condition days and 7 other days, usable.
+    const result = computeCorrelations([habit(1, "A"), habit(2, "B")], rows, {
+      from: FROM,
+      to: TO,
+    });
+
+    expect(result.positive).toHaveLength(1);
+    const pair = result.positive[0];
+    expect(pair.habitA).toEqual({ id: 2, name: "B" });
+    expect(pair.habitB).toEqual({ id: 1, name: "A" });
+    expect(pair.pBGivenA).toBeCloseTo(2 / 7);
+    expect(pair.pBGivenNotA).toBe(0);
+    expect(pair.delta).toBeCloseTo(2 / 7);
+    expect(pair.support).toBe(7);
+    expect(Number.isFinite(pair.pBGivenA)).toBe(true);
+    expect(Number.isFinite(pair.pBGivenNotA)).toBe(true);
+    expect(Number.isFinite(pair.delta)).toBe(true);
+  });
+
+  it("reports the same association regardless of habit input order", () => {
+    const rows = [];
+    for (let day = 1; day <= 2; day++) rows.push(checkin(1, day));
+    for (let day = 1; day <= 7; day++) rows.push(checkin(2, day));
+
+    const forward = computeCorrelations([habit(1, "A"), habit(2, "B")], rows, {
+      from: FROM,
+      to: TO,
+    });
+    const reversed = computeCorrelations([habit(2, "B"), habit(1, "A")], rows, {
+      from: FROM,
+      to: TO,
+    });
+
+    expect(forward.positive).toHaveLength(1);
+    expect(reversed.positive).toHaveLength(1);
+    expect(reversed.positive[0]).toEqual(forward.positive[0]);
+  });
+
+  it("never returns non-finite probabilities or deltas", () => {
+    const rows = [];
+    for (let day = 1; day <= 2; day++) rows.push(checkin(1, day));
+    for (let day = 3; day <= 9; day++) rows.push(checkin(2, day));
+    for (let day = 8; day <= 14; day++) rows.push(checkin(3, day));
+
+    const result = computeCorrelations(
+      [habit(1, "A"), habit(2, "B"), habit(3, "C")],
+      rows,
+      { from: FROM, to: TO }
+    );
+
+    for (const pair of [...result.positive, ...result.negative]) {
+      expect(Number.isFinite(pair.pBGivenA)).toBe(true);
+      expect(Number.isFinite(pair.pBGivenNotA)).toBe(true);
+      expect(Number.isFinite(pair.delta)).toBe(true);
+      expect(Number.isFinite(pair.support)).toBe(true);
+    }
+  });
 });

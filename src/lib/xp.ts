@@ -37,7 +37,7 @@ function beforeToday(value: string, today: string): boolean {
   return value < today;
 }
 
-function effectiveCheckins(
+export function effectiveCheckins(
   habit: Habit,
   rows: Checkin[],
   today: Date
@@ -91,12 +91,9 @@ function effectiveCheckins(
         isHabitDueOn(schedule, dateFromKey(date), habit.createdAt)
     );
 
-  if (schedule.mode !== "weekly") {
-    const dates = [...new Set(valid)].sort();
-    return { dates, streakDates: dates };
-  }
-
-  return { dates: valid, streakDates: valid };
+  // Both branches share the same contract: deduped, ascending day keys.
+  const dates = [...new Set(valid)].sort();
+  return { dates, streakDates: dates };
 }
 
 function levelForXp(totalXp: number): Pick<ProfileStats, "level" | "xpIntoLevel" | "xpForNextLevel" | "progressPercent"> {
