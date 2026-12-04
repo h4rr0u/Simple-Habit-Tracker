@@ -199,11 +199,25 @@ export async function listHabits(options?: { includeArchived?: boolean }): Promi
  */
 export async function moveHabits(positions: HabitGridUpdate[]): Promise<void> {
   db.transaction((tx) => {
+    const ids = positions.map(({ id }) => id);
+    const existingIds = tx
+      .select({ id: habits.id })
+      .from(habits)
+      .where(inArray(habits.id, ids))
+      .all()
+      .map(({ id }) => id);
+    if (existingIds.length !== ids.length) {
+      throw new Error("Habit move could not be applied");
+    }
+
     for (const { id, positionX, positionY } of positions) {
-      tx.update(habits)
+      const result = tx.update(habits)
         .set({ positionX, positionY })
         .where(eq(habits.id, id))
         .run();
+      if (result.changes !== 1) {
+        throw new Error("Habit move could not be applied");
+      }
     }
   }, { behavior: "immediate" });
 }

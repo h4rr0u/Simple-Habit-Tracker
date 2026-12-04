@@ -173,6 +173,47 @@ describe("habit grid positions", () => {
       { name: "Third", positionX: 0, positionY: 2 },
     ]);
   });
+
+  it("updates the position of a single existing habit", async () => {
+    const habit = await createHabit({ ...base, name: "Solo" });
+
+    await moveHabits([{ id: habit.id, positionX: 3, positionY: 2 }]);
+
+    await expect(getHabitById(habit.id)).resolves.toMatchObject({
+      positionX: 3,
+      positionY: 2,
+    });
+  });
+
+  it("rejects a move containing a missing id without partially moving existing habits", async () => {
+    const first = await createHabit({ ...base, name: "First" });
+    const second = await createHabit({ ...base, name: "Second" });
+    const before = await Promise.all([getHabitById(first.id), getHabitById(second.id)]);
+
+    await expect(
+      moveHabits([
+        { id: first.id, positionX: 3, positionY: 1 },
+        { id: Number.MAX_SAFE_INTEGER, positionX: 2, positionY: 1 },
+      ])
+    ).rejects.toThrow();
+
+    await expect(Promise.all([getHabitById(first.id), getHabitById(second.id)])).resolves.toEqual(before);
+  });
+
+  it("swaps two habits when each is moved into the other's occupied cell", async () => {
+    const first = await createHabit({ ...base, name: "First" });
+    const second = await createHabit({ ...base, name: "Second" });
+
+    await moveHabits([
+      { id: first.id, positionX: second.positionX, positionY: second.positionY },
+      { id: second.id, positionX: first.positionX, positionY: first.positionY },
+    ]);
+
+    await expect(Promise.all([getHabitById(first.id), getHabitById(second.id)])).resolves.toEqual([
+      expect.objectContaining({ positionX: second.positionX, positionY: second.positionY }),
+      expect.objectContaining({ positionX: first.positionX, positionY: first.positionY }),
+    ]);
+  });
 });
 
 describe("reminder log queries", () => {
