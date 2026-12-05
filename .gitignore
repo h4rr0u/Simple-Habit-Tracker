@@ -62,3 +62,7 @@ next-env.d.ts
 *.db-journal
 *.sqlite
 *.sqlite3
+
+# AI implementation plans and specs (local, not committed)
+docs/superpowers/
+
