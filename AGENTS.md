@@ -49,3 +49,4 @@ All four checks (`test`, `tsc`, `lint`, `build`) must pass before finishing.
 - `docs/release.md` — versioning, changelog rules, v1.1.0 publication record
 - `docs/feature-history.md` — per-feature notes and rationale
 - `docs/archive/AGENTS-original.md` — pre-split AGENTS.md, kept verbatim
+- `docs/superpowers/` — implementation plans and specs
