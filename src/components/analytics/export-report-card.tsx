@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Download, FileText, Printer } from "lucide-react";
 
 import {
@@ -8,6 +8,7 @@ import {
   type TranslationKey,
 } from "@/components/language-provider";
 import { Button } from "@/components/ui/button";
+import { desktopBridge } from "@/lib/desktop-bridge";
 import {
   Card,
   CardContent,
@@ -40,7 +41,20 @@ const PERIOD_LABEL_KEYS: Record<ReportPeriod, TranslationKey> = {
 export function ExportReportCard() {
   const { t, language } = useLanguage();
   const [period, setPeriod] = useState<ReportPeriod>("30");
+  // In the Tauri WebView a target="_blank" link is unreliable, so the print
+  // route opens in the current window there; browsers keep the new tab.
+  const [desktop, setDesktop] = useState(false);
   const query = `period=${period}&lang=${language}`;
+
+  useEffect(() => {
+    // Detect the shell after mount only: the first render must be identical on
+    // the server and in a plain browser. A broken bridge stays "browser".
+    try {
+      setDesktop(desktopBridge() !== null);
+    } catch {
+      setDesktop(false);
+    }
+  }, []);
 
   return (
     <Card>
@@ -90,10 +104,13 @@ export function ExportReportCard() {
             </a>
           </Button>
           <Button variant="outline" asChild>
+            {/* The Tauri WebView cannot open `_blank` windows (no window
+                handler in the shell), so desktop navigates in place and the
+                print page's "back" link returns here. Browsers keep the tab. */}
             <a
               href={`/analytics/print?${query}`}
-              target="_blank"
-              rel="noopener noreferrer"
+              target={desktop ? undefined : "_blank"}
+              rel={desktop ? undefined : "noopener noreferrer"}
             >
               <Printer data-icon="inline-start" />
               {t("analytics.export.pdf")}

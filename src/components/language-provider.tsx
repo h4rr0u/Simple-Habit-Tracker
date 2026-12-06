@@ -11,6 +11,7 @@ import {
 
 import en from "@/locales/en.json";
 import ru from "@/locales/ru.json";
+import { syncDesktopLanguage } from "@/lib/desktop-bridge";
 
 /**
  * Lightweight client-side i18n: a React context backed by the JSON
@@ -78,11 +79,14 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     const stored = getStoredLanguage();
     setLanguageState(stored);
     document.documentElement.lang = stored;
+    // Keep the native tray / error copy in the same language. No-op in browser.
+    void syncDesktopLanguage(stored);
   }, []);
 
   const setLanguage = useCallback((next: Language) => {
     setLanguageState(next);
     document.documentElement.lang = next;
+    void syncDesktopLanguage(next);
     try {
       window.localStorage.setItem(LANGUAGE_STORAGE_KEY, next);
     } catch {

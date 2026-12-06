@@ -8,6 +8,7 @@ import {
   createReminderAction,
   deleteReminderAction,
   saveChatIdAction,
+  setTelegramBotAction,
   toggleReminderAction,
 } from "@/actions/settings";
 import { AppearanceCard } from "@/components/settings/appearance-card";
@@ -35,6 +36,7 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { translateActionError } from "@/lib/action-error";
+import { restartDesktop } from "@/lib/desktop-bridge";
 import { dowLabel } from "@/lib/habit-ui";
 import { cn } from "@/lib/utils";
 
@@ -71,6 +73,13 @@ interface SettingsClientProps {
   reminders: ReminderRow[];
   /** Support link from DONATION_URL; the card is hidden when null. */
   donationUrl: string | null;
+  /**
+   * Desktop bot state from config.json, or null in a plain browser. Only this
+   * boolean crosses the server boundary — never the bot token.
+   */
+  desktopTelegramBot: boolean | null;
+  /** config.json autostart value, or null outside the desktop app. */
+  desktopAutostart: boolean | null;
 }
 
 export function SettingsClient({
@@ -78,6 +87,8 @@ export function SettingsClient({
   habits,
   reminders,
   donationUrl,
+  desktopTelegramBot,
+  desktopAutostart,
 }: SettingsClientProps) {
   const { t } = useLanguage();
 
@@ -90,9 +101,13 @@ export function SettingsClient({
       <LanguageCard />
       <AppearanceCard />
       <DataCard />
-      <SystemCard />
-      <TelegramCard chatId={chatId} />
-      <RemindersCard habits={habits} reminders={reminders} />
+      <SystemCard desktopAutostart={desktopAutostart} />
+      <TelegramCard chatId={chatId} desktopBotEnabled={desktopTelegramBot} />
+      <RemindersCard
+        habits={habits}
+        reminders={reminders}
+        desktopTelegramBot={desktopTelegramBot}
+      />
       {donationUrl ? <SupportCard donationUrl={donationUrl} /> : null}
     </div>
   );
@@ -126,10 +141,20 @@ function SupportCard({ donationUrl }: { donationUrl: string }) {
 
 /* ------------------------------ telegram ------------------------------ */
 
-function TelegramCard({ chatId }: { chatId: number | null }) {
+function TelegramCard({
+  chatId,
+  desktopBotEnabled,
+}: {
+  chatId: number | null;
+  desktopBotEnabled: boolean | null;
+}) {
   const { t } = useLanguage();
   const [value, setValue] = useState(chatId != null ? String(chatId) : "");
   const [pending, setPending] = useState(false);
+  const [botEnabled, setBotEnabled] = useState(desktopBotEnabled === true);
+  const [botPending, setBotPending] = useState(false);
+  /** True once the bot switch was saved; the change needs a restart. */
+  const [restartNeeded, setRestartNeeded] = useState(false);
 
   const save = async () => {
     setPending(true);
@@ -147,6 +172,33 @@ function TelegramCard({ chatId }: { chatId: number | null }) {
     }
   };
 
+  const toggleBot = async (next: boolean) => {
+    setBotPending(true);
+    try {
+      const result = await setTelegramBotAction({ enabled: next });
+      if (result.ok) {
+        setBotEnabled(result.data.telegramBot);
+        setRestartNeeded(true);
+        toast.success(
+          result.data.telegramBot
+            ? t("settings.telegram.botEnabledToast")
+            : t("settings.telegram.botDisabledToast"),
+        );
+      } else {
+        toast.error(translateActionError(t, result.error));
+      }
+    } catch {
+      toast.error(t("settings.telegram.botToggleFailed"));
+    } finally {
+      setBotPending(false);
+    }
+  };
+
+  const restart = async () => {
+    const ok = await restartDesktop();
+    if (!ok) toast.error(t("settings.telegram.restartFailed"));
+  };
+
   return (
     <Card>
       <CardHeader>
@@ -157,6 +209,39 @@ function TelegramCard({ chatId }: { chatId: number | null }) {
         <CardDescription>{t("settings.telegram.description")}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
+        {desktopBotEnabled === null ? null : (
+          <div className="space-y-2 rounded-lg border p-3">
+            <div className="flex items-center justify-between gap-4">
+              <div className="space-y-0.5">
+                <p className="text-sm font-medium">
+                  {t("settings.telegram.botLabel")}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {t("settings.telegram.botHint")}
+                </p>
+              </div>
+              <Switch
+                checked={botEnabled}
+                disabled={botPending}
+                onCheckedChange={toggleBot}
+              />
+            </div>
+            {restartNeeded ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-xs text-muted-foreground">
+                  {t("settings.telegram.restartHint")}
+                </p>
+                <Button variant="outline" size="sm" onClick={restart}>
+                  {t("settings.telegram.restart")}
+                </Button>
+              </div>
+            ) : null}
+            <p className="text-xs text-muted-foreground">
+              {t("settings.telegram.desktopTokenHint")}
+            </p>
+          </div>
+        )}
+
         <div className="flex items-center gap-2 text-sm">
           {chatId != null ? (
             <>
@@ -232,9 +317,12 @@ const ALL_DAYS = [...DOW_ORDER];
 function RemindersCard({
   habits,
   reminders,
+  desktopTelegramBot,
 }: {
   habits: HabitOption[];
   reminders: ReminderRow[];
+  /** Desktop bot state (null in a browser): reminders need the bot running. */
+  desktopTelegramBot: boolean | null;
 }) {
   const { t } = useLanguage();
 
@@ -245,6 +333,11 @@ function RemindersCard({
         <CardDescription>{t("settings.reminders.description")}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
+        {desktopTelegramBot === false ? (
+          <p className="text-xs text-muted-foreground">
+            {t("settings.reminders.desktopHint")}
+          </p>
+        ) : null}
         <AddReminderForm habits={habits} />
 
         {reminders.length === 0 ? (

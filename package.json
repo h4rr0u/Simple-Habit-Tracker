@@ -42,7 +42,10 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "bot:dev": "node --env-file-if-exists=.env --import tsx --watch src/bot/index.ts",
-    "reminders:dev": "node --env-file-if-exists=.env --import tsx --watch scripts/send-reminders.ts"
+    "reminders:dev": "node --env-file-if-exists=.env --import tsx --watch scripts/send-reminders.ts",
+    "desktop:dev": "tauri dev --config src-tauri/tauri.dev.conf.json",
+    "desktop:build": "node scripts/build-desktop.mjs",
+    "desktop:build:fast": "node scripts/build-desktop.mjs --fast"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
@@ -72,6 +75,7 @@
   "devDependencies": {
     "@eslint/eslintrc": "^3",
     "@tailwindcss/postcss": "^4",
+    "@tauri-apps/cli": "^2.13.0",
     "@types/auto-launch": "^5.0.5",
     "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^26.6.6",
@@ -79,6 +83,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "drizzle-kit": "^0.31.11",
+    "esbuild": "^0.28.2",
     "eslint": "^9",
     "eslint-config-next": "15.5.29",
     "tailwindcss": "^4",

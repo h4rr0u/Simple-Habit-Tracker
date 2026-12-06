@@ -1,0 +1,12 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Local shell page only: window/renderer defaults plus opening the log file. Web-origin commands are granted by the runtime capability for the current port.",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default",
+    "allow-desktop-open-log"
+  ]
+}

@@ -16,8 +16,11 @@ Optional grammY Telegram bot. No cloud services.
 - Build: `npm run build`
 - Migrations: `npm run db:migrate` (author: `npm run db:generate`)
 - Bot / reminders: `npm run bot:dev` · `npm run reminders:dev`
+- Desktop (Windows x64): `npm run desktop:dev` · `npm run desktop:build` (full, incl. bot) · `npm run desktop:build:fast` (no bot)
 
 All four checks (`test`, `tsc`, `lint`, `build`) must pass before finishing.
+Desktop builds also require Node 22, Rust MSVC and the Windows SDK — see
+`docs/desktop.md`. They are not part of the four checks.
 
 ## Where things live
 - `src/app/layout.tsx` — entry point / bootstrap (providers, pre-paint theme + accent)
@@ -48,5 +51,6 @@ All four checks (`test`, `tsc`, `lint`, `build`) must pass before finishing.
 - `docs/theming.md` — accent tokens, WCAG contrast tables, success/period tokens
 - `docs/release.md` — versioning, changelog rules, v1.1.0 publication record
 - `docs/feature-history.md` — per-feature notes and rationale
+- `docs/desktop.md` — Windows desktop build, install/upgrade, data adoption, troubleshooting
 - `docs/archive/AGENTS-original.md` — pre-split AGENTS.md, kept verbatim
 - `docs/superpowers/` — implementation plans and specs

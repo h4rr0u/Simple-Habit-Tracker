@@ -66,3 +66,9 @@ next-env.d.ts
 # AI implementation plans and specs (local, not committed)
 docs/superpowers/
 
+# Windows desktop packaging (generated, never committed)
+/desktop/runtime/
+/src-tauri/target/
+/src-tauri/binaries/
+/src-tauri/gen/schemas/
+

@@ -1,3 +1,6 @@
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
 import { Bot, type Context } from "grammy";
 
 import { incrementCheckinAction, incrementReminderCheckinAction } from "@/actions/habits";
@@ -66,18 +69,18 @@ interface PendingInput {
   messageId?: number;
 }
 
-/** The token is required before anything else can run. */
-const token = process.env.TELEGRAM_BOT_TOKEN;
-if (!token) {
-  console.error(
-    "[bot] TELEGRAM_BOT_TOKEN is not set.\n" +
-      "Create a bot with @BotFather, then put the token into the .env file:\n" +
-      "  TELEGRAM_BOT_TOKEN=123456:ABC-DEF..."
-  );
-  process.exit(1);
-}
+/**
+ * Token from `.env`. Resolved at import so handlers can register, but a
+ * missing token is never fatal here: embedders must not be killed on import.
+ */
+const token = process.env.TELEGRAM_BOT_TOKEN?.trim() || null;
 
-const bot = new Bot(token);
+/**
+ * grammy rejects an empty token on construction, so a clearly invalid
+ * placeholder keeps the handlers registrable. {@link startBot} refuses to start
+ * it, and only the standalone entry below reports the missing token.
+ */
+const bot = new Bot(token ?? "0:TELEGRAM_BOT_TOKEN_NOT_SET");
 
 /** chat id -> pending value input. Kept in memory of the bot process. */
 const pendingInputs = new Map<number, PendingInput>();
@@ -546,32 +549,100 @@ bot.on("message:text", async (ctx) => {
   }
 });
 
-/* ------------------------------- startup ------------------------------ */
+/* ------------------------------- lifecycle ----------------------------- */
 
 bot.catch((error) => {
   console.error("[bot] unhandled error:", error.error);
 });
 
-void bot.start({
-  onStart: async (me) => {
-    console.log(`[bot] long polling started as @${me.username}`);
-    try {
-      await bot.api.setMyCommands([
-        { command: "start", description: "Start / Начать" },
-        { command: "today", description: "Today's habits / Привычки на сегодня" },
-        { command: "language", description: "Language / Язык" },
-        { command: "support", description: "Support the author / Поддержать автора" },
-      ]);
-    } catch (error) {
-      // A failed menu sync must not stop polling.
-      console.error("[bot] failed to set commands:", error);
-    }
-  },
-});
+const SIGNALS = ["SIGINT", "SIGTERM"] as const;
 
-for (const signal of ["SIGINT", "SIGTERM"] as const) {
-  process.once(signal, () => {
-    console.log(`[bot] received ${signal}, shutting down...`);
-    void bot.stop();
+let initialization: Promise<void> | null = null;
+
+/**
+ * Starts long polling. Returns false when no token is configured so embedders
+ * (the desktop supervisor, tests) can stay silent; usage errors are left to
+ * the caller.
+ *
+ * The boolean only means "initialization was kicked off": grammy authenticates
+ * asynchronously. Embedders that must not run work for an unusable token await
+ * {@link waitForBotStart} before arming anything else (the desktop bot starts
+ * its reminder cron only after that).
+ */
+export function startBot(): boolean {
+  if (!token) return false;
+  if (initialization) return true;
+
+  initialization = (async () => {
+    // Authenticate before polling so a rejected token fails fast.
+    await bot.init();
+    void bot
+      .start({
+        onStart: async (me) => {
+          console.log(`[bot] long polling started as @${me.username}`);
+          try {
+            await bot.api.setMyCommands([
+              { command: "start", description: "Start / Начать" },
+              { command: "today", description: "Today's habits / Привычки на сегодня" },
+              { command: "language", description: "Language / Язык" },
+              { command: "support", description: "Support the author / Поддержать автора" },
+            ]);
+          } catch (error) {
+            // A failed menu sync must not stop polling.
+            console.error("[bot] failed to set commands:", error);
+          }
+        },
+      })
+      .catch((error) => {
+        console.error("[bot] long polling failed:", error);
+        // The reminder cron keeps the loop alive, so exit explicitly.
+        process.exit(1);
+      });
+  })();
+
+  // A legacy caller may never await `waitForBotStart`; keep a rejected token
+  // from becoming an unhandled rejection while waiters still observe it.
+  initialization.catch(() => {});
+
+  return true;
+}
+
+/**
+ * Resolves once the token has been accepted (grammy `getMe`). Rejects when the
+ * token is unusable; a no-op when {@link startBot} was never called.
+ */
+export async function waitForBotStart(): Promise<void> {
+  await initialization;
+}
+
+/** Stops long polling. Safe to call when the bot never started. */
+export async function stopBot(): Promise<void> {
+  await bot.stop();
+}
+
+/* -------------------------------- legacy ------------------------------- */
+
+/** `npm run bot:dev` runs this file directly; the desktop bundle does not. */
+const invokedDirectly =
+  process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (invokedDirectly && process.env.HABIT_DESKTOP !== "1") {
+  if (!startBot()) {
+    console.error(
+      "[bot] TELEGRAM_BOT_TOKEN is not set; refusing to start.\n" +
+        "Create a bot with @BotFather, then put the token into the .env file:\n" +
+        "  TELEGRAM_BOT_TOKEN=123456:ABC-DEF..."
+    );
+    process.exit(1);
+  }
+  void waitForBotStart().catch((error) => {
+    console.error("[bot] failed to authenticate:", error);
+    process.exit(1);
   });
+  for (const signal of SIGNALS) {
+    process.once(signal, () => {
+      console.log(`[bot] received ${signal}, shutting down...`);
+      void stopBot();
+    });
+  }
 }

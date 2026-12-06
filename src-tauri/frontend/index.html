@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Habit Tracker</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font-family:
+          "Segoe UI", system-ui, -apple-system, sans-serif;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #f6f7fb;
+        color: #1b1d22;
+      }
+      body {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      main {
+        max-width: 30rem;
+        padding: 2rem;
+        text-align: center;
+      }
+      h1 {
+        margin: 0 0 0.75rem;
+        font-size: 1.25rem;
+      }
+      #title {
+        margin: 0 0 0.5rem;
+        font-size: 1.05rem;
+        font-weight: 600;
+        opacity: 1;
+      }
+      p {
+        margin: 0 0 1.5rem;
+        line-height: 1.5;
+        opacity: 0.75;
+      }
+      button {
+        font: inherit;
+        padding: 0.55rem 1.1rem;
+        border-radius: 0.5rem;
+        border: 1px solid #c7cad3;
+        background: #fff;
+        color: inherit;
+        cursor: pointer;
+      }
+      button:hover {
+        background: #eef0f6;
+      }
+      @media (prefers-color-scheme: dark) {
+        html,
+        body {
+          background: #16181d;
+          color: #eceef4;
+        }
+        button {
+          background: #23262e;
+          border-color: #3a3e48;
+        }
+        button:hover {
+          background: #2c303a;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Habit Tracker</h1>
+      <p id="title" hidden></p>
+      <p id="description" hidden></p>
+      <button id="open-log" type="button" hidden></button>
+    </main>
+    <script>
+      // The shell navigates here when the local server never became ready.
+      // Every diagnostic string is injected through `__habitStartupError`
+      // (`desktop.startup.*` in the embedded locale files); only the
+      // language-neutral brand above is static, so this page never shows
+      // hardcoded English.
+      (function () {
+        var title = document.getElementById("title");
+        var description = document.getElementById("description");
+        var button = document.getElementById("open-log");
+
+        window.__habitStartupError = function (payload) {
+          if (!payload) return;
+          if (payload.lang === "ru" || payload.lang === "en") {
+            document.documentElement.lang = payload.lang;
+          }
+          if (payload.title) {
+            title.textContent = payload.title;
+            title.hidden = false;
+          }
+          if (payload.description) {
+            description.textContent = payload.description;
+            description.hidden = false;
+          }
+          if (payload.openLog) {
+            button.textContent = payload.openLog;
+            button.hidden = false;
+          }
+        };
+
+        button.addEventListener("click", function () {
+          try {
+            var invoke = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;
+            if (invoke) invoke("desktop_open_log").catch(function () {});
+          } catch (error) {
+            void error;
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>

@@ -12,6 +12,11 @@ import {
   updateReminderEnabled,
 } from "@/db/queries";
 import { botDictionaries, DEFAULT_BOT_LANGUAGE } from "@/bot/dictionaries";
+import {
+  isDesktopManaged,
+  resolveTelegramBotToken,
+  updateDesktopConfig,
+} from "@/lib/desktop-config";
 
 /**
  * Server Actions for the /settings page: binding the Telegram chat and
@@ -50,12 +55,15 @@ const CHAT_UNREACHABLE_ERROR = "The bot cannot write to this chat";
 /** Shown when the bot token is missing, so no test message can be sent. */
 const BOT_TOKEN_MISSING_ERROR = "TELEGRAM_BOT_TOKEN is not set in .env";
 
+/** Shown when a desktop-only setting is toggled from a plain browser. */
+const DESKTOP_ONLY_ERROR = "This setting is available in the desktop app only";
+
 /**
  * Sends a test message through the Telegram Bot API. Only after this succeeds
  * is the chat id persisted, so a typo or a blocked bot never binds silently.
  */
 async function sendChatBindingTest(chatId: number): Promise<void> {
-  const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
+  const token = resolveTelegramBotToken();
   if (!token) throw new Error(BOT_TOKEN_MISSING_ERROR);
 
   const language = await getBotLanguage();
@@ -113,6 +121,14 @@ const reminderIdSchema = z.object({
 });
 
 const toggleReminderSchema = reminderIdSchema.extend({
+  enabled: z.boolean(),
+});
+
+const telegramBotSchema = z.object({
+  enabled: z.boolean(),
+});
+
+const desktopAutostartSchema = z.object({
   enabled: z.boolean(),
 });
 
@@ -200,6 +216,59 @@ export async function toggleReminderAction(
     await updateReminderEnabled(parsed.data.id, parsed.data.enabled);
     revalidatePath("/settings");
     return { ok: true, data: parsed.data.enabled };
+  } catch (error) {
+    return { ok: false, error: toErrorMessage(error) };
+  }
+}
+
+/**
+ * Turns the packaged desktop bot (and its reminder scheduler) on or off by
+ * writing `config.json`. The change needs an app restart to take effect.
+ * Browser deployments have no config file, so they are rejected instead of
+ * pretending success. The token never leaves the server.
+ */
+export async function setTelegramBotAction(
+  input: z.input<typeof telegramBotSchema>
+): Promise<ActionResult<{ telegramBot: boolean }>> {
+  const parsed = telegramBotSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: firstIssueMessage(parsed.error) };
+  }
+  if (!isDesktopManaged()) {
+    return { ok: false, error: DESKTOP_ONLY_ERROR };
+  }
+
+  try {
+    const config = updateDesktopConfig({ telegramBot: parsed.data.enabled });
+    revalidatePath("/settings");
+    return { ok: true, data: { telegramBot: config.telegramBot } };
+  } catch (error) {
+    return { ok: false, error: toErrorMessage(error) };
+  }
+}
+
+/**
+ * Mirrors the native desktop auto-start state into `config.json`.
+ *
+ * Called only after the Tauri plugin already applied the change, so the file
+ * never claims a state the shell did not accept. Browser deployments are
+ * rejected: there the registry flow owns the setting.
+ */
+export async function setDesktopAutostartAction(
+  input: z.input<typeof desktopAutostartSchema>
+): Promise<ActionResult<{ autostart: boolean }>> {
+  const parsed = desktopAutostartSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: firstIssueMessage(parsed.error) };
+  }
+  if (!isDesktopManaged()) {
+    return { ok: false, error: DESKTOP_ONLY_ERROR };
+  }
+
+  try {
+    const config = updateDesktopConfig({ autostart: parsed.data.enabled });
+    revalidatePath("/settings");
+    return { ok: true, data: { autostart: config.autostart === true } };
   } catch (error) {
     return { ok: false, error: toErrorMessage(error) };
   }

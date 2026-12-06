@@ -11,49 +11,84 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { setDesktopAutostartAction } from "@/actions/settings";
 import { useLanguage } from "@/components/language-provider";
 import { translateActionError } from "@/lib/action-error";
+import {
+  readDesktopAutostart,
+  toggleDesktopAutostart,
+} from "@/lib/desktop-bridge";
 import { Switch } from "@/components/ui/switch";
 
 /**
  * System settings: launch the tracker automatically when the computer boots.
- * The state lives in the Windows Run registry and is managed by /api/autostart,
- * which the switch talks to on mount and on every change.
+ *
+ * Inside the packaged desktop app the native Tauri plugin is authoritative; the
+ * switch is disabled while that command is unavailable instead of trusting the
+ * legacy config.json default. In a browser the switch keeps talking to
+ * /api/autostart, which manages the Windows Run registry.
  */
 
 type LoadState = "loading" | "ready" | "error";
 
 /** Shape of GET /api/autostart. */
 interface AutostartState {
-  enabled: boolean;
-  supported: boolean;
+  enabled?: boolean;
+  supported?: boolean;
+  /** Desktop builds answer `{ ok: true, data: { managedByDesktop: true } }`. */
+  ok?: boolean;
+  data?: { managedByDesktop?: boolean };
 }
 
 /** Shape of POST /api/autostart responses. */
-interface AutostartResult {
-  ok?: boolean;
+interface AutostartResult extends AutostartState {
   error?: string;
 }
 
-export function SystemCard() {
+export function SystemCard({
+  desktopAutostart = null,
+}: {
+  /** config.json value, or null outside the packaged desktop app. */
+  desktopAutostart?: boolean | null;
+}) {
   const { t } = useLanguage();
   const [enabled, setEnabled] = useState(false);
   const [supported, setSupported] = useState(false);
   const [loadState, setLoadState] = useState<LoadState>("loading");
   const [pending, setPending] = useState(false);
 
+  const desktop = desktopAutostart !== null;
+
   // Read the current state after mount: the server render always shows the
   // switch off, so hydration stays consistent.
   useEffect(() => {
     let cancelled = false;
     void (async () => {
+      if (desktop) {
+        // The native plugin is authoritative. `config.json` is never shown as a
+        // stand-in state: on first launch the real value can be false while the
+        // legacy config default is true. Without the plugin the switch stays
+        // disabled instead of reporting a made-up state.
+        const native = await readDesktopAutostart();
+        if (cancelled) return;
+        if (native === null) {
+          setSupported(false);
+          setLoadState("error");
+          return;
+        }
+        setEnabled(native);
+        setSupported(true);
+        setLoadState("ready");
+        return;
+      }
+
       try {
         const response = await fetch("/api/autostart");
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const data = (await response.json()) as AutostartState;
         if (cancelled) return;
-        setEnabled(data.enabled);
-        setSupported(data.supported);
+        setEnabled(data.enabled === true);
+        setSupported(data.supported === true);
         setLoadState("ready");
       } catch {
         if (!cancelled) setLoadState("error");
@@ -62,11 +97,36 @@ export function SystemCard() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [desktop, desktopAutostart]);
 
   const toggle = async (next: boolean) => {
     setPending(true);
     try {
+      if (desktop) {
+        const native = await toggleDesktopAutostart(next);
+        if (native === null) {
+          // The plugin must confirm the change; the switch never reports a
+          // state the native shell did not accept, so `enabled` stays put.
+          toast.error(t("settings.system.toastFailed"));
+          return;
+        }
+        setEnabled(native);
+        // Keep config.json in sync only after the native call succeeded. A
+        // mirror failure is reported, but the real Windows autostart state
+        // stays as the plugin just saved it (no rollback).
+        const mirrored = await setDesktopAutostartAction({ enabled: native });
+        if (!mirrored.ok) {
+          toast.error(translateActionError(t, mirrored.error));
+          return;
+        }
+        toast.success(
+          native
+            ? t("settings.system.toastEnabled")
+            : t("settings.system.toastDisabled"),
+        );
+        return;
+      }
+
       const response = await fetch("/api/autostart", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -97,12 +157,18 @@ export function SystemCard() {
   const hint = loadState === "loading"
     ? t("settings.system.hintLoading")
     : loadState === "error"
-      ? t("settings.system.hintError")
+      ? desktop
+        ? t("settings.system.desktopManaged")
+        : t("settings.system.hintError")
       : !supported
         ? t("settings.system.hintUnsupported")
-        : enabled
-          ? t("settings.system.hintEnabled")
-          : t("settings.system.hintDisabled");
+        : desktop
+          ? enabled
+            ? t("settings.system.desktopHintEnabled")
+            : t("settings.system.desktopHintDisabled")
+          : enabled
+            ? t("settings.system.hintEnabled")
+            : t("settings.system.hintDisabled");
 
   return (
     <Card>

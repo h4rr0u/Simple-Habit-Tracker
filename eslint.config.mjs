@@ -19,6 +19,10 @@ const eslintConfig = [
       "build/**",
       "next-env.d.ts",
       "scripts/**",
+      "desktop/runtime/**",
+      "src-tauri/target/**",
+      "src-tauri/binaries/**",
+      "src-tauri/gen/**",
     ],
   },
 ];
