@@ -55,6 +55,8 @@ The repo is treated as read-only except for generated, git-ignored folders:
 - `src-tauri/binaries/node-x86_64-pc-windows-msvc.exe` — exact Node 22 exe.
 - `src-tauri/target/` — Cargo output (`CARGO_TARGET_DIR` is pinned to it, so a
   target triple does not add a path segment).
+- `dist/` — portable distribution (`Habit Tracker.exe` + `resources/`).
+- `installer/` — the single NSIS `*_x64-setup.exe`.
 
 The root `node_modules`, `.next`, `data/` and `.env*` are never written. The
 Next build runs in an isolated temp workspace (`.env*`, databases, `.next` and
@@ -86,27 +88,34 @@ its tiny bootstrap page in `src-tauri/frontend/` and ships the server as
 
 | Source (generated) | Installed as |
 | --- | --- |
-| `../desktop/runtime/package/server.mjs` | `server.mjs` |
-| `../desktop/runtime/package/config.mjs` | `config.mjs` |
-| `../desktop/runtime/package/app` | `app/` (`server.js`, `node_modules/`, `bot.mjs`) |
-| `../desktop/runtime/package/drizzle` | `drizzle/` (`meta/_journal.json` required) |
-| `../desktop/runtime/package/Node-LICENSE.txt` | `Node-LICENSE.txt` |
+| `../desktop/runtime/package/server.mjs` | `resources/server.mjs` |
+| `../desktop/runtime/package/config.mjs` | `resources/config.mjs` |
+| `../desktop/runtime/package/app` | `resources/app/` (`server.js`, `node_modules/`, `bot.mjs`) |
+| `../desktop/runtime/package/drizzle` | `resources/drizzle/` (`meta/_journal.json` required) |
+| `../desktop/runtime/package/Node-LICENSE.txt` | `resources/Node-LICENSE.txt` |
 
 The map lives in the generated `desktop/runtime/tauri.build.conf.json`; it also
 sets `bundle.windows.nsis.installerHooks` to `nsis/hooks.nsh`.
 
 ## Outputs
 
-- Release exe: `src-tauri/target/release/habit-tracker.exe`.
-- Installer: `src-tauri/target/release/bundle/nsis/` — exactly one `.exe`,
-  expected well under 250 MB. Anything else fails `desktop:build`.
+After `npm run desktop:build` / `npm run desktop:build:fast`:
+
+- Release exe (intermediate): `src-tauri/target/release/habit-tracker.exe`.
+- Installer (intermediate): `src-tauri/target/release/bundle/nsis/` — exactly
+  one `.exe`, expected well under 250 MB. Anything else fails `desktop:build`.
+- `dist/` — portable distribution: `Habit Tracker.exe` plus `resources/`
+  (`server.mjs`, `config.mjs`, `app/`, `drizzle/`, `Node-LICENSE.txt`).
+- `installer/` — the single `*_x64-setup.exe` copied from the NSIS bundle.
 
 ## Installed layout
 
 Per-user NSIS install (`installMode: currentUser`), so no elevation:
 
-- Program: `%LOCALAPPDATA%\Habit Tracker\` (a previous install location is
-  restored by the NSIS template on upgrades).
+- Program: `%LOCALAPPDATA%\Habit Tracker\` — the exe and uninstaller sit at the
+  top; all runtime files live under `resources/` (`server.mjs`, `config.mjs`,
+  `app/`, `drizzle/`, `Node-LICENSE.txt`). A previous install location is
+  restored by the NSIS template on upgrades.
 - Shortcut: Start menu, plus a desktop shortcut `Habit Tracker.lnk`
   (`NSIS_HOOK_POSTINSTALL` calls the template's own
   `CreateOrUpdateDesktopShortcut`, so it exists even for silent installs).
@@ -176,8 +185,9 @@ or `.env` separately, again without overwriting.
 
 ## Legacy launchers
 
-`start.bat`, `start.ps1`, `start-hidden.vbs`, `update.bat`, the
-`auto-launch` based autostart and `npm run start:all` remain in the repo,
+`legacy/start.bat`, `legacy/start.ps1`, `legacy/start-hidden.vbs`,
+`legacy/update.bat`, `legacy/scripts/start.mjs`, `legacy/scripts/update.mjs`,
+the `auto-launch` based autostart and `npm run start:all` remain in the repo,
 marked legacy: they still work for a source checkout but are not part of the
 desktop product. The desktop app does not use, patch or delete them.
 

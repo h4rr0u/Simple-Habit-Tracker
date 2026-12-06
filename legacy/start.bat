@@ -5,7 +5,7 @@ rem applies database migrations, builds the app when needed and starts
 rem the production server at http://localhost:3000
 chcp 65001 >nul
 title Habit Tracker
-cd /d "%~dp0"
+cd /d "%~dp0\.."
 
 rem --- 1. Node.js -----------------------------------------------------------
 where node >nul 2>nul

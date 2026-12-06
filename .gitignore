@@ -20,6 +20,7 @@
 # production
 /build
 /dist/
+/installer/
 
 # misc
 .DS_Store

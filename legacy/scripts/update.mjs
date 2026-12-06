@@ -27,7 +27,7 @@ import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const BACKUP_DIR = join(ROOT, "backup");
 const IS_WINDOWS = process.platform === "win32";
 const PORT = 3000;

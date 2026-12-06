@@ -36,7 +36,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { copyStandalone } from "./copy-static.mjs";
@@ -45,6 +45,8 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const DESKTOP_DIR = join(ROOT, "desktop");
 const RUNTIME_DIR = join(DESKTOP_DIR, "runtime");
 const PACKAGE_DIR = join(RUNTIME_DIR, "package");
+const DIST_DIR = join(ROOT, "dist");
+const INSTALLER_DIR = join(ROOT, "installer");
 const TAURI_DIR = join(ROOT, "src-tauri");
 const TAURI_TARGET_DIR = join(TAURI_DIR, "target");
 const BINARIES_DIR = join(TAURI_DIR, "binaries");
@@ -418,13 +420,13 @@ async function stageRuntime({ workspace, standaloneDir, fast, node }) {
 
 function writeTauriConfig() {
   const resources = {
-    "../desktop/runtime/package/server.mjs": "server.mjs",
-    "../desktop/runtime/package/config.mjs": "config.mjs",
-    "../desktop/runtime/package/app": "app",
-    "../desktop/runtime/package/drizzle": "drizzle",
+    "../desktop/runtime/package/server.mjs": "resources/server.mjs",
+    "../desktop/runtime/package/config.mjs": "resources/config.mjs",
+    "../desktop/runtime/package/app": "resources/app",
+    "../desktop/runtime/package/drizzle": "resources/drizzle",
   };
   if (existsSync(join(PACKAGE_DIR, "Node-LICENSE.txt"))) {
-    resources["../desktop/runtime/package/Node-LICENSE.txt"] = "Node-LICENSE.txt";
+    resources["../desktop/runtime/package/Node-LICENSE.txt"] = "resources/Node-LICENSE.txt";
   }
 
   const config = {
@@ -464,6 +466,30 @@ function verifyInstaller() {
     fail(`Installer is ${(size / 1024 / 1024).toFixed(1)} MB; the limit is 250 MB.`);
   }
   log(`Installer: ${installer} (${(size / 1024 / 1024).toFixed(1)} MB)`);
+  return installer;
+}
+
+/**
+ * Copies the release exe and its runtime resources into `dist/` (portable) and
+ * the single setup executable into `installer/`.
+ */
+function stageDistribution(installerExe) {
+  if (!installerExe) fail("Cannot stage the distribution without a verified installer.");
+
+  rmSync(DIST_DIR, { recursive: true, force: true });
+  mkdirSync(DIST_DIR, { recursive: true });
+  const exeSource = join(TAURI_TARGET_DIR, "release", "habit-tracker.exe");
+  requireFile(exeSource);
+  const exeTarget = join(DIST_DIR, "Habit Tracker.exe");
+  copyFileSync(exeSource, exeTarget);
+  cpSync(PACKAGE_DIR, join(DIST_DIR, "resources"), { recursive: true });
+  log(`Portable build staged in ${DIST_DIR}`);
+
+  rmSync(INSTALLER_DIR, { recursive: true, force: true });
+  mkdirSync(INSTALLER_DIR, { recursive: true });
+  const installerTarget = join(INSTALLER_DIR, basename(installerExe));
+  copyFileSync(installerExe, installerTarget);
+  log(`Installer copied to ${installerTarget}`);
 }
 
 /* -------------------------------- Main ---------------------------------- */
@@ -576,7 +602,8 @@ async function main() {
       requireFile(exe);
       log(`Release executable: ${exe} (bundle skipped)`);
     } else {
-      verifyInstaller();
+      const installerExe = verifyInstaller();
+      stageDistribution(installerExe);
     }
   } finally {
     rmSync(workspace, { recursive: true, force: true });

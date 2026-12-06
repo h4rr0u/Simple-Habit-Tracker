@@ -14,8 +14,8 @@ const DESKTOP_MANAGED = { ok: true, data: { managedByDesktop: true } } as const;
  * On Windows it manages a single value in the *user* registry key
  * HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run through the
  * `auto-launch` package, so no administrator rights are needed. The value
- * points at the hidden launcher `start-hidden.vbs` in the project root, which
- * starts `start.bat` without a console window.
+ * points at the hidden launcher `legacy/start-hidden.vbs` (legacy source
+ * checkout), which starts `legacy/start.bat` without a console window.
  *
  * Inside the packaged desktop app (`HABIT_DESKTOP=1`) both verbs return
  * `{ ok: true, data: { managedByDesktop: true } }` without touching the
@@ -31,8 +31,8 @@ export const dynamic = "force-dynamic";
 /** Name of the auto-launch entry (and therefore of the Run registry value). */
 const AUTOSTART_NAME = "Habit Tracker";
 
-/** Hidden launcher in the project root; it runs start.bat windowless. */
-const LAUNCHER_FILE = "start-hidden.vbs";
+/** Hidden launcher under `legacy/`; it runs start.bat windowless. */
+const LAUNCHER_FILE = join("legacy", "start-hidden.vbs");
 
 /** True when the native desktop shell manages auto-start itself. */
 function isDesktopManaged(): boolean {

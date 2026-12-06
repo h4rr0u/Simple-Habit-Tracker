@@ -4,7 +4,7 @@ rem Double-click this file to update the tracker. It backs up the database
 rem first, then pulls the latest version (or explains how to update a ZIP copy).
 chcp 65001 >nul
 title Habit Tracker Updater
-cd /d "%~dp0"
+cd /d "%~dp0\.."
 
 rem --- Node.js ---------------------------------------------------------------
 where node >nul 2>nul
@@ -18,7 +18,7 @@ if errorlevel 1 (
 )
 
 rem --- Update ----------------------------------------------------------------
-node scripts\update.mjs
+node legacy\scripts\update.mjs
 set "EXIT_CODE=%ERRORLEVEL%"
 
 echo.

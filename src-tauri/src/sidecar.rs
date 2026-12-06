@@ -128,7 +128,7 @@ pub(crate) fn spawn(
     // verbatim on Windows, so both paths below are handed to Node in ordinary
     // DOS form. The entry point stays relative to keep the argument free of
     // spaces/Unicode issues.
-    let dir = node_compatible_path(resource_dir);
+    let dir = node_compatible_path(&resource_dir.join("resources"));
 
     let mut command = app
         .shell()
