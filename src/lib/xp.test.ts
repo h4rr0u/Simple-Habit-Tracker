@@ -186,6 +186,17 @@ describe("calculateProfileStats", () => {
     expect(result.completedCount).toBe(2);
   });
 
+  it("iterates every calendar day for a negative daily habit across a DST boundary", () => {
+    const h = habit({ type: "negative", createdAt: new Date(2025, 9, 20) });
+    const result = effectiveCheckins(h, [], new Date(2025, 10, 10, 12));
+    // Oct 20 … Nov 9 inclusive: one entry per calendar day, no duplicates even
+    // when the local day is 23 or 25 hours long.
+    expect(result.dates).toHaveLength(21);
+    expect(new Set(result.dates).size).toBe(21);
+    expect(result.dates[0]).toBe("2025-10-20");
+    expect(result.dates[result.dates.length - 1]).toBe("2025-11-09");
+  });
+
   it("does not reward a weekly negative week that began before habit creation", () => {
     const h = habit({ type: "negative", schedule: { mode: "weekly", timesPerWeek: 2 }, createdAt: new Date(2025, 10, 5) });
     expect(stats([h], [], {}, new Date(2025, 10, 10, 12)).totalXp).toBe(0);

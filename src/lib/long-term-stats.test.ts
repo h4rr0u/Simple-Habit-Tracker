@@ -153,6 +153,19 @@ describe("buildLongTermStats", () => {
     expect(stats.points[0].completionRate).toBe(1);
   });
 
+  it("never lets negative-habit completions exceed the scheduled units", () => {
+    const stats = buildLongTermStats(
+      [habit({ type: "negative", schedule: { mode: "specific_days", daysOfWeek: [1] } })],
+      // 8 slips in January 2024, but only 5 Mondays were due that month.
+      [{ habitId: 1, month: "2024-01", completed: 0, checkins: 8 }],
+      "12",
+      new Date(2024, 0, 31)
+    );
+
+    expect(stats.points[0].completionRate).toBe(0);
+    expect(stats.points[0].completionRate).toBeLessThanOrEqual(1);
+  });
+
   it("ignores rows for months outside the window and for other habits", () => {
     const stats = buildLongTermStats(
       [habit({ id: 1 }), habit({ id: 2 })],

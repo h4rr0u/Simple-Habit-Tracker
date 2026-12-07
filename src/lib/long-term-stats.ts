@@ -150,9 +150,11 @@ export function buildLongTermStats(
 
       const row = completions.get(`${habit.id}:${monthKey}`);
       if (habit.type === "negative") {
-        // A check-in on a negative habit is a slip, not a completion.
+        // A check-in on a negative habit is a slip, not a completion. Slips on
+        // non-due days must not inflate the rate, so the clean-day count is
+        // clamped to [0, habitScheduled].
         const slips = row?.checkins ?? 0;
-        completed += Math.max(habitScheduled - slips, 0);
+        completed += Math.min(Math.max(habitScheduled - slips, 0), habitScheduled);
       } else {
         // A check-in on a non-due day must not push the rate above 100%.
         completed += Math.min(row?.completed ?? 0, habitScheduled);

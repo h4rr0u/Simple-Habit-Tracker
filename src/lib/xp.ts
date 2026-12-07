@@ -1,4 +1,4 @@
-import { format, startOfDay, startOfWeek } from "date-fns";
+import { addDays, format, startOfDay, startOfWeek } from "date-fns";
 
 import type { Checkin, Habit } from "@/db/schema";
 import { isHabitDueOn, type Schedule } from "@/types/schedule";
@@ -48,7 +48,7 @@ export function effectiveCheckins(
   if (habit.type === "negative") {
     const slips = new Set(rows.map((row) => row.date));
     const dueDates: string[] = [];
-    for (let day = startOfDay(habit.createdAt); key(day) < todayKey; day = new Date(day.getTime() + 24 * 60 * 60 * 1000)) {
+    for (let day = startOfDay(habit.createdAt); key(day) < todayKey; day = addDays(day, 1)) {
       const date = key(day);
       if (isHabitDueOn(schedule, day, habit.createdAt)) dueDates.push(date);
     }
@@ -69,7 +69,7 @@ export function effectiveCheckins(
       for (
         let week = dateFromKey(creationWeek);
         key(week) < currentWeek;
-        week = new Date(week.getTime() + 7 * 24 * 60 * 60 * 1000)
+        week = addDays(week, 7)
       ) {
         const weekKeyValue = key(week);
         if (weekKeyValue === creationWeek && creationDay !== 1) continue;

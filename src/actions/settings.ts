@@ -13,6 +13,11 @@ import {
 } from "@/db/queries";
 import { botDictionaries, DEFAULT_BOT_LANGUAGE } from "@/bot/dictionaries";
 import {
+  firstIssueMessage,
+  toErrorMessage,
+  type ActionResult,
+} from "@/lib/action-result";
+import {
   isDesktopManaged,
   resolveTelegramBotToken,
   updateDesktopConfig,
@@ -23,31 +28,6 @@ import {
  * managing reminders. Same contract as the habit actions — Zod-validated
  * input returning `{ ok: true, data } | { ok: false, error }`.
  */
-
-/** Success branch of the action result. */
-interface ActionOk<T> {
-  ok: true;
-  data: T;
-}
-
-/** Failure branch of the action result. */
-interface ActionErr {
-  ok: false;
-  error: string;
-}
-
-/** Result returned by every settings action. */
-export type ActionResult<T> = ActionOk<T> | ActionErr;
-
-/** Flattens a ZodError into a single human-readable message. */
-function firstIssueMessage(error: z.ZodError): string {
-  return error.issues[0]?.message ?? "Invalid input";
-}
-
-/** Extracts a message from an unknown thrown value. */
-function toErrorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : "Unexpected error";
-}
 
 /** Shown when Telegram rejects the chat or the user blocked the bot. */
 const CHAT_UNREACHABLE_ERROR = "The bot cannot write to this chat";

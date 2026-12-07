@@ -17,7 +17,13 @@ import {
   upsertCheckin,
 } from "@/db/queries";
 import { habitTypeEnum, type NewHabit } from "@/db/schema";
+import {
+  firstIssueMessage,
+  toErrorMessage,
+  type ActionResult,
+} from "@/lib/action-result";
 import { HABIT_GRID_COLUMNS } from "@/lib/habit-grid";
+import { scheduleSchema } from "@/lib/schedule-schema";
 import type { Schedule } from "@/types/schedule";
 
 /**
@@ -28,39 +34,7 @@ import type { Schedule } from "@/types/schedule";
  * `{ ok: true, data } | { ok: false, error }`.
  */
 
-/** Success branch of the action result. */
-interface ActionOk<T> {
-  ok: true;
-  data: T;
-}
-
-/** Failure branch of the action result. */
-interface ActionErr {
-  ok: false;
-  error: string;
-}
-
-/** Result returned by every habit action. */
-export type ActionResult<T> = ActionOk<T> | ActionErr;
-
-/** Flattens a ZodError into a single human-readable message. */
-function firstIssueMessage(error: z.ZodError): string {
-  return error.issues[0]?.message ?? "Invalid input";
-}
-
-/** Extracts a message from an unknown thrown value. */
-function toErrorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : "Unexpected error";
-}
-
 /* ------------------------------ schemas ------------------------------- */
-
-const scheduleSchema = z.object({
-  mode: z.enum(["daily", "weekly", "specific_days", "flexible"]),
-  daysOfWeek: z.array(z.number().int().min(0).max(6)).optional(),
-  timesPerWeek: z.number().int().min(1).max(7).optional(),
-  intervalDays: z.number().int().min(1).optional(),
-});
 
 const habitTypeSchema = z.enum(habitTypeEnum);
 

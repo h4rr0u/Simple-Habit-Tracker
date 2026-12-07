@@ -3,7 +3,6 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-import type { ActionResult } from "@/actions/settings";
 import { db } from "@/db/index";
 import {
   checkins,
@@ -23,6 +22,12 @@ import type {
   BackupUserPreferences,
 } from "@/types/backup";
 import { HABIT_GRID_COLUMNS, nextFreeCell } from "@/lib/habit-grid";
+import {
+  firstIssueMessage,
+  toErrorMessage,
+  type ActionResult,
+} from "@/lib/action-result";
+import { scheduleSchema } from "@/lib/schedule-schema";
 
 /**
  * Server Actions for full-data export / import (backups and migration) in
@@ -31,24 +36,7 @@ import { HABIT_GRID_COLUMNS, nextFreeCell } from "@/lib/habit-grid";
  *
  */
 
-/** Flattens a ZodError into a single human-readable message. */
-function firstIssueMessage(error: z.ZodError): string {
-  return error.issues[0]?.message ?? "Invalid input";
-}
-
-/** Extracts a message from an unknown thrown value. */
-function toErrorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : "Unexpected error";
-}
-
 /* ------------------------------- schemas ------------------------------- */
-
-const scheduleSchema = z.object({
-  mode: z.enum(["daily", "weekly", "specific_days", "flexible"]),
-  daysOfWeek: z.array(z.number().int().min(0).max(6)).optional(),
-  timesPerWeek: z.number().int().min(1).max(7).optional(),
-  intervalDays: z.number().int().min(1).max(366).optional(),
-});
 
 const backupHabitBaseSchema = z.object({
   id: z.number().int().positive(),
