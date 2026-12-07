@@ -7,13 +7,15 @@ import { useEffect, useState } from "react";
 /**
  * Launch splash shown once per full page load.
  *
- * Choreography (≈2 s of motion, then a 0.35 s dissolve):
+ * Choreography (≈2 s of motion, then a layered dissolve: content melts in
+ * 0.45 s, backdrop fades in 0.6 s):
  *   0.00–0.62  brand tile springs up from below the viewport
  *   0.62–1.17  jelly squash-and-stretch as the tile lands
  *   1.00–1.50  white check drops in, overshoots past the bottom
  *              border and settles back into the centre
  *   1.15–2.05  "Habit Tracker" letters settle in below the tile
- *   2.15       overlay dissolves, revealing the app underneath
+ *   2.15–2.75  content blurs/scales away first, backdrop fades out,
+ *              revealing the app underneath
  *
  * Reduced motion: the splash is skipped entirely and the interface
  * appears immediately.
@@ -87,8 +89,14 @@ export function SplashScreen() {
         <motion.div
           aria-hidden="true"
           className="pointer-events-none fixed inset-0 z-[100] grid place-items-center bg-black"
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.6, ease: "easeInOut" }}
         >
-          <div className="flex flex-col items-center">
+          <motion.div
+            className="flex flex-col items-center"
+            exit={{ opacity: 0, scale: 0.96, filter: "blur(6px)" }}
+            transition={{ duration: 0.45, ease: "easeIn" }}
+          >
             {/* Brand tile: springs up from the bottom edge, squashes on landing. */}
             <motion.div
               className="relative grid size-[88px] place-items-center rounded-3xl bg-primary shadow-[0_0_60px_-10px_var(--primary)]"
@@ -145,7 +153,7 @@ export function SplashScreen() {
                 <Letter key={i} char={char} index={i} />
               ))}
             </div>
-          </div>
+          </motion.div>
         </motion.div>
       )}
     </AnimatePresence>
