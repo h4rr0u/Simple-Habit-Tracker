@@ -6,6 +6,7 @@ import { AccentProvider } from "@/components/accent-provider";
 import { LanguageProvider } from "@/components/language-provider";
 import { MidnightRefresh } from "@/components/midnight-refresh";
 import { Providers } from "@/components/providers";
+import { SplashScreen } from "@/components/splash-screen";
 import { APP_VERSION_LABEL } from "@/lib/version";
 import "./globals.css";
 
@@ -21,7 +22,7 @@ export const metadata: Metadata = {
 
 /**
  * Browser chrome (mobile status bar, PWA-style tint) follows the neutral page
- * background: `--background` is oklch(0.985 0 0) / #fafafa in the light theme
+ * background: `--background` is oklch(0.985 0 0) / #fafafa in light theme
  * and oklch(0.145 0 0) / #0a0a0a in dark. It is deliberately not per-accent:
  * themeColor is static metadata, while the accent is a localStorage value
  * applied by the pre-paint script below, so a per-accent colour would need a
@@ -80,6 +81,7 @@ export default function RootLayout({
             </LanguageProvider>
           </AccentProvider>
         </Providers>
+        <SplashScreen />
       </body>
     </html>
   );
