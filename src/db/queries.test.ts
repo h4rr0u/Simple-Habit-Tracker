@@ -21,6 +21,7 @@ const dbPath = vi.hoisted(() => {
 import { db } from "./index";
 import {
   archiveHabit,
+  attachSlipDates,
   claimReminderTap,
   createHabit,
   createReminder,
@@ -28,6 +29,7 @@ import {
   getCheckinsForHabitsOnDate,
   getFreezeHistories,
   getHabitById,
+  getLongTermStats,
   getReminderCandidatesAt,
   incrementCheckin,
   listHabits,
@@ -40,6 +42,7 @@ import {
   upsertCheckin,
 } from "./queries";
 import { checkins, habits, reminderLog, reminders, settings } from "./schema";
+import type { MonthlyCompletionRow } from "@/lib/long-term-stats";
 
 const migrationsDir = fileURLToPath(new URL("../../drizzle/", import.meta.url));
 
@@ -551,6 +554,59 @@ describe("batched reminder queries", () => {
     expect(rows.map((row) => row.habitId).sort()).toEqual([first, second].sort());
 
     await expect(getCheckinsForHabitsOnDate([], "2026-11-13")).resolves.toEqual([]);
+  });
+});
+
+describe("slip dates for long-term stats", () => {
+  it("attaches raw slip dates to negative rows, grouped by month", () => {
+    const rows: MonthlyCompletionRow[] = [
+      { habitId: 1, month: "2024-04", completed: 0, checkins: 2 },
+      { habitId: 1, month: "2024-05", completed: 0, checkins: 0 },
+      { habitId: 2, month: "2024-04", completed: 3, checkins: 3 },
+    ];
+    const slipRows = [
+      { habitId: 1, date: "2024-04-08" },
+      { habitId: 1, date: "2024-04-10" },
+      { habitId: 1, date: "2024-06-01" }, // outside the rows' months
+      { habitId: 2, date: "2024-04-02" }, // positive habit, must be ignored
+    ];
+
+    attachSlipDates(rows, new Set([1]), slipRows);
+
+    expect(rows[0].slipDates).toEqual(["2024-04-08", "2024-04-10"]);
+    // A negative month without slips keeps the field absent (clamped fallback).
+    expect(rows[1].slipDates).toBeUndefined();
+    // Positive rows are never given slip dates.
+    expect(rows[2].slipDates).toBeUndefined();
+  });
+
+  it("counts only due-day slips for a negative habit in production stats", async () => {
+    const habit = await createHabit({
+      name: "No sugar",
+      description: null,
+      type: "negative",
+      color: "#3b82f6",
+      icon: null,
+      // April 2024: Mondays are the 1st, 8th, 15th, 22nd and 29th.
+      schedule: { mode: "specific_days", daysOfWeek: [1] } as never,
+      targetValue: null,
+      unit: null,
+      freezeBank: 0,
+    });
+    await db
+      .update(habits)
+      .set({ createdAt: new Date(2023, 0, 1) })
+      .where(eq(habits.id, habit.id))
+      .run();
+    await toggleCheckin(habit.id, "2024-04-08"); // due day slip
+    await toggleCheckin(habit.id, "2024-04-10"); // non-due day slip
+
+    const stats = await getLongTermStats("12", new Date(2024, 3, 30));
+
+    const april = stats.points.find((point) => point.month === "2024-04");
+    // 5 due days, one due-day slip counted: 4/5. Clamping the raw count would
+    // give 3/5, so the non-due slip is proven to be ignored.
+    expect(april?.completionRate).toBeCloseTo(4 / 5, 5);
   });
 });
 

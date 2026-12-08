@@ -525,13 +525,51 @@ export async function upsertCheckin(
   }, { behavior: "immediate" });
 }
 
+/** A raw negative-habit check-in (a slip) keyed by habit and ISO date. */
+export interface SlipDateRow {
+  habitId: number;
+  date: string;
+}
+
+/**
+ * Attaches raw slip dates (`YYYY-MM-DD`) to the negative-habit rows, grouped
+ * by calendar month.
+ *
+ * `buildLongTermStats` ignores slips falling on non-due days, so the raw dates
+ * are needed instead of the monthly count. Positive-habit rows, and negative
+ * months without slips, keep `slipDates` absent and fall back to the clamped
+ * check-in count.
+ */
+export function attachSlipDates(
+  monthlyRows: MonthlyCompletionRow[],
+  negativeHabitIds: Set<number>,
+  slipRows: SlipDateRow[]
+): void {
+  const datesByKey = new Map<string, string[]>();
+  for (const slip of slipRows) {
+    if (!negativeHabitIds.has(slip.habitId)) continue;
+    const key = `${slip.habitId}:${slip.date.slice(0, 7)}`;
+    const dates = datesByKey.get(key);
+    if (dates) dates.push(slip.date);
+    else datesByKey.set(key, [slip.date]);
+  }
+
+  for (const row of monthlyRows) {
+    if (!negativeHabitIds.has(row.habitId)) continue;
+    const dates = datesByKey.get(`${row.habitId}:${row.month}`);
+    if (dates) row.slipDates = dates;
+  }
+}
+
 /**
  * Monthly completion counts for the long-term trends chart.
  *
  * The heavy side is aggregated inside SQLite: check-ins are grouped by habit
  * and calendar month, so at most one row per habit-month is returned no matter
  * how many years of data exist. The (small) habit list rides along in the same
- * statement, which is why this is a single query.
+ * statement, which is why this is a single query. Negative habits need their
+ * raw slip dates on top of the count, so a small follow-up fetch is issued for
+ * those habits only.
  *
  * The scheduled side is derived afterwards by {@link buildLongTermStats} from
  * the habit schedule, reusing the shared schedule engine instead of copying
@@ -584,6 +622,7 @@ export async function getLongTermStats(
     .groupBy(habits.id, sql`strftime('%Y-%m', ${checkins.date})`);
 
   const habitMap = new Map<number, LongTermHabit>();
+  const negativeHabitIds = new Set<number>();
   const monthlyRows: MonthlyCompletionRow[] = [];
 
   for (const row of rows) {
@@ -595,6 +634,7 @@ export async function getLongTermStats(
         createdAt: row.createdAt,
       });
     }
+    if (row.type === "negative") negativeHabitIds.add(row.habitId);
     if (row.month) {
       monthlyRows.push({
         habitId: row.habitId,
@@ -603,6 +643,20 @@ export async function getLongTermStats(
         checkins: Number(row.checkins),
       });
     }
+  }
+
+  if (negativeHabitIds.size > 0) {
+    const slipRows = await db
+      .select({ habitId: checkins.habitId, date: checkins.date })
+      .from(checkins)
+      .where(
+        and(
+          inArray(checkins.habitId, Array.from(negativeHabitIds)),
+          between(checkins.date, from, to)
+        )
+      )
+      .orderBy(asc(checkins.date));
+    attachSlipDates(monthlyRows, negativeHabitIds, slipRows);
   }
 
   return buildLongTermStats(
