@@ -1,6 +1,7 @@
-import { eachDayOfInterval, format, startOfDay, startOfWeek } from "date-fns";
+import { eachDayOfInterval, startOfDay } from "date-fns";
 
 import type { Checkin, Habit } from "@/db/schema";
+import { fromKey, toKey, weekKeyOf } from "@/lib/date-key";
 import {
   buildCompletionCheckins,
   meetsHabitTarget,
@@ -28,9 +29,6 @@ import {
  * so rates stay comparable across schedule modes.
  */
 
-/** Monday-based week start, matching the streak engine. */
-const WEEK_STARTS_ON = 1;
-
 /** A habit with its parsed schedule and effective (target-met) check-ins. */
 export interface HabitHistory {
   habit: Habit;
@@ -54,17 +52,6 @@ export interface DayContribution {
 /** True when a check-in value satisfies the habit's target. */
 function meetsTarget(habit: Habit, value: number | null | undefined): boolean {
   return meetsHabitTarget(habit, value ?? null);
-}
-
-/** Parses an ISO day key back into a local Date (midnight). */
-function fromKey(key: string): Date {
-  const [y, m, d] = key.split("-").map(Number);
-  return new Date(y, m - 1, d);
-}
-
-/** Monday-based week-start key of a date. */
-function weekKeyOf(date: Date): string {
-  return format(startOfWeek(date, { weekStartsOn: WEEK_STARTS_ON }), "yyyy-MM-dd");
 }
 
 /**
@@ -161,7 +148,7 @@ export function buildDayContributions(
 ): DayContribution[] {
   const prepared = histories.map(prepare);
   return eachDayOfInterval({ start: startOfDay(from), end: startOfDay(to) }).map((day) => {
-    const key = format(day, "yyyy-MM-dd");
+    const key = toKey(day);
     let scheduled = 0;
     let completed = 0;
     for (const habit of prepared) {

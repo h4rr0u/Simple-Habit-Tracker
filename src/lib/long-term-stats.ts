@@ -9,6 +9,7 @@ import {
 } from "date-fns";
 
 import type { HabitType } from "@/db/schema";
+import { fromKey } from "@/lib/date-key";
 import { isHabitDueOn, type Schedule } from "@/types/schedule";
 
 /**
@@ -80,12 +81,6 @@ export interface LongTermStats {
   points: LongTermTrendPoint[];
   /** False → the UI renders the insufficient-data empty state. */
   hasData: boolean;
-}
-
-/** Parses an ISO day key (`YYYY-MM-DD`) back into a local Date (midnight). */
-function parseDayKey(value: string): Date {
-  const [year, month, day] = value.split("-").map(Number);
-  return new Date(year, month - 1, day);
 }
 
 /**
@@ -167,7 +162,7 @@ export function buildLongTermStats(
         // dates are available only due-day slips inside the month are counted.
         const slips = row?.slipDates
           ? row.slipDates
-              .map(parseDayKey)
+              .map(fromKey)
               .filter(
                 (slipDay) =>
                   slipDay >= monthStart &&

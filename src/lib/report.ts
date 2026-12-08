@@ -1,4 +1,4 @@
-import { addDays, format, startOfDay } from "date-fns";
+import { addDays, startOfDay } from "date-fns";
 
 import type { Checkin, Habit } from "@/db/schema";
 import {
@@ -6,6 +6,7 @@ import {
   buildHabitHistory,
   type HabitHistory,
 } from "@/lib/analytics";
+import { toKey } from "@/lib/date-key";
 import { buildCompletionCheckins } from "@/lib/habit-target";
 import {
   formatReportValue,
@@ -44,11 +45,6 @@ const PERIOD_DAYS: Record<Exclude<ReportPeriod, "all">, number> = {
 
 const CSV_BOM = "\uFEFF";
 const CSV_NEWLINE = "\r\n";
-
-/** ISO day key (YYYY-MM-DD). */
-function toKey(date: Date): string {
-  return format(date, "yyyy-MM-dd");
-}
 
 /** Later of two dates. */
 function maxDate(a: Date, b: Date): Date {
