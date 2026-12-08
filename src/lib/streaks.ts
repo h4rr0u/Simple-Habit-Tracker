@@ -1,12 +1,12 @@
 import {
   addDays,
   eachDayOfInterval,
-  format,
   isSameDay,
   startOfDay,
   startOfWeek,
 } from "date-fns";
 
+import { WEEK_STARTS_ON, fromKey, toKey, weekKeyOf } from "@/lib/date-key";
 import { isHabitDueOn, type Schedule } from "@/types/schedule";
 
 /**
@@ -70,25 +70,6 @@ interface StreakWalk {
   freezesRemaining: number;
   paidUnits: string[];
   blockedUnit: string | null;
-}
-
-/** Monday-based week start used for all weekly computations. */
-const WEEK_STARTS_ON = 1;
-
-/** Converts a Date to its ISO day key (YYYY-MM-DD). */
-function toKey(date: Date): string {
-  return format(date, "yyyy-MM-dd");
-}
-
-/** Parses an ISO day key back into a local Date (midnight). */
-function fromKey(key: string): Date {
-  const [y, m, d] = key.split("-").map(Number);
-  return new Date(y, m - 1, d);
-}
-
-/** Monday-based week-start key for a date. */
-function weekKeyOf(date: Date): string {
-  return toKey(startOfWeek(date, { weekStartsOn: WEEK_STARTS_ON }));
 }
 
 /** Lexicographically smallest ISO day key (ISO keys sort chronologically). */

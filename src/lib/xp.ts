@@ -1,6 +1,7 @@
-import { addDays, format, startOfDay, startOfWeek } from "date-fns";
+import { addDays, startOfDay, startOfWeek } from "date-fns";
 
 import type { Checkin, Habit } from "@/db/schema";
+import { fromKey, toKey } from "@/lib/date-key";
 import { isHabitDueOn, type Schedule } from "@/types/schedule";
 import { buildCompletionCheckins } from "./habit-target";
 import {
@@ -20,17 +21,8 @@ export interface ProfileStats {
   longestBestStreak: number;
 }
 
-function key(date: Date): string {
-  return format(date, "yyyy-MM-dd");
-}
-
-function dateFromKey(value: string): Date {
-  const [year, month, day] = value.split("-").map(Number);
-  return new Date(year, month - 1, day);
-}
-
 function weekKey(value: string): string {
-  return key(startOfWeek(dateFromKey(value), { weekStartsOn: 1 }));
+  return toKey(startOfWeek(fromKey(value), { weekStartsOn: 1 }));
 }
 
 function beforeToday(value: string, today: string): boolean {
@@ -42,14 +34,14 @@ export function effectiveCheckins(
   rows: Checkin[],
   today: Date
 ): { dates: string[]; streakDates: string[] } {
-  const todayKey = key(today);
-  const createdKey = key(habit.createdAt);
+  const todayKey = toKey(today);
+  const createdKey = toKey(habit.createdAt);
   const schedule = habit.schedule as unknown as Schedule;
   if (habit.type === "negative") {
     const slips = new Set(rows.map((row) => row.date));
     const dueDates: string[] = [];
-    for (let day = startOfDay(habit.createdAt); key(day) < todayKey; day = addDays(day, 1)) {
-      const date = key(day);
+    for (let day = startOfDay(habit.createdAt); toKey(day) < todayKey; day = addDays(day, 1)) {
+      const date = toKey(day);
       if (isHabitDueOn(schedule, day, habit.createdAt)) dueDates.push(date);
     }
     if (schedule.mode === "weekly") {
@@ -67,11 +59,11 @@ export function effectiveCheckins(
       const dates: string[] = [];
       const creationDay = startOfDay(habit.createdAt).getDay();
       for (
-        let week = dateFromKey(creationWeek);
-        key(week) < currentWeek;
+        let week = fromKey(creationWeek);
+        toKey(week) < currentWeek;
         week = addDays(week, 7)
       ) {
-        const weekKeyValue = key(week);
+        const weekKeyValue = toKey(week);
         if (weekKeyValue === creationWeek && creationDay !== 1) continue;
         if (weekKeyValue === creationWeek && weeks.has(weekKeyValue)) continue;
         if ((weeks.get(weekKeyValue) ?? 0) < quota) dates.push(weekKeyValue);
@@ -88,7 +80,7 @@ export function effectiveCheckins(
       (date) =>
         date >= createdKey &&
         beforeToday(date, todayKey) &&
-        isHabitDueOn(schedule, dateFromKey(date), habit.createdAt)
+        isHabitDueOn(schedule, fromKey(date), habit.createdAt)
     );
 
   // Both branches share the same contract: deduped, ascending day keys.
@@ -120,7 +112,7 @@ export function calculateProfileStats(
   totalXpOverride?: number
 ): ProfileStats {
   const today = startOfDay(now);
-  const todayKey = key(today);
+  const todayKey = toKey(today);
   let baseXp = 0;
   let completedCount = 0;
   let currentBestStreak = 0;
@@ -137,7 +129,7 @@ export function calculateProfileStats(
     completedCount += effective.dates.length;
     if (habit.archivedAt == null) {
       const currentRows = buildCompletionCheckins(habit, rows, now)
-        .filter((entry) => entry.date >= key(habit.createdAt) && entry.date <= todayKey)
+        .filter((entry) => entry.date >= toKey(habit.createdAt) && entry.date <= todayKey)
         .map((entry) => ({ date: entry.date, value: entry.value }));
       currentBestStreak = Math.max(
         currentBestStreak,

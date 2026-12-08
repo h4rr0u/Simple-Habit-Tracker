@@ -1,6 +1,7 @@
-import { eachDayOfInterval, format, parseISO, startOfDay, startOfWeek } from "date-fns";
+import { eachDayOfInterval, parseISO, startOfDay, startOfWeek } from "date-fns";
 
 import type { Checkin, Habit } from "@/db/schema";
+import { WEEK_STARTS_ON, toKey } from "@/lib/date-key";
 import { isHabitDueOn, type Schedule } from "@/types/schedule";
 
 /**
@@ -23,14 +24,6 @@ export interface CompletionCheckin {
   /** ISO date (YYYY-MM-DD), local to the user. */
   date: string;
   value: number | null;
-}
-
-/** Monday-based week start, matching the streak engine. */
-const WEEK_STARTS_ON = 1;
-
-/** ISO day key for a Date. */
-function toKey(date: Date): string {
-  return format(date, "yyyy-MM-dd");
 }
 
 /**
