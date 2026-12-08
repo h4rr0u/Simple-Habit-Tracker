@@ -374,6 +374,17 @@
   "settings.system.desktopHintEnabled": "Habit Tracker запускается вместе с Windows и остаётся в трее.",
   "settings.system.desktopHintDisabled": "Трекер не запускается вместе с Windows.",
 
+  "settings.update.title": "Обновления",
+  "settings.update.description": "Проверить и установить новую версию.",
+  "settings.update.check": "Проверить обновления",
+  "settings.update.uptodate": "У вас последняя версия",
+  "settings.update.available": "Доступна версия {version}",
+  "settings.update.availableLabel": "доступна версия: {version}",
+  "settings.update.downloading": "Загрузка… {pct}%",
+  "settings.update.installing": "Установка…",
+  "settings.update.error": "Не удалось обновить",
+  "settings.update.toast": "Доступна новая версия",
+
   "settings.telegram.title": "Telegram",
   "settings.telegram.description": "Бот присылает напоминания и принимает быстрые отметки.",
   "settings.telegram.connected": "Подключено",

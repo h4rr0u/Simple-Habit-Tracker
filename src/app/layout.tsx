@@ -5,6 +5,7 @@ import { AppSidebar } from "@/components/app-sidebar";
 import { AccentProvider } from "@/components/accent-provider";
 import { LanguageProvider } from "@/components/language-provider";
 import { MidnightRefresh } from "@/components/midnight-refresh";
+import { UpdateCheck } from "@/components/update-check";
 import { Providers } from "@/components/providers";
 import { SplashScreen } from "@/components/splash-screen";
 import { APP_VERSION_LABEL } from "@/lib/version";
@@ -69,6 +70,7 @@ export default function RootLayout({
           <AccentProvider>
             <MidnightRefresh />
             <LanguageProvider>
+              <UpdateCheck />
               <SidebarProvider>
                 <AppSidebar version={APP_VERSION_LABEL} />
                 <SidebarInset>

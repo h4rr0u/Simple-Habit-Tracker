@@ -374,6 +374,17 @@
   "settings.system.desktopHintEnabled": "Habit Tracker starts with Windows and stays in the tray.",
   "settings.system.desktopHintDisabled": "The tracker does not start with Windows.",
 
+  "settings.update.title": "Updates",
+  "settings.update.description": "Check for a new version and install it.",
+  "settings.update.check": "Check for updates",
+  "settings.update.uptodate": "You're up to date",
+  "settings.update.available": "Version {version} is available",
+  "settings.update.availableLabel": "available version: {version}",
+  "settings.update.downloading": "Downloading… {pct}%",
+  "settings.update.installing": "Installing…",
+  "settings.update.error": "Update failed",
+  "settings.update.toast": "A new version is available",
+
   "settings.telegram.title": "Telegram",
   "settings.telegram.description": "The bot delivers reminders and accepts quick check-ins.",
   "settings.telegram.connected": "Connected",

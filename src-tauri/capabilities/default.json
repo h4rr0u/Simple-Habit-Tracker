@@ -7,6 +7,8 @@
   ],
   "permissions": [
     "core:default",
-    "allow-desktop-open-log"
+    "allow-desktop-open-log",
+    "updater:default",
+    "process:allow-restart"
   ]
 }

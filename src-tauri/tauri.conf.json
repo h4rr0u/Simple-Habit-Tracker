@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Habit Tracker",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "identifier": "com.habittracker.desktop",
   "build": {
     "frontendDist": "frontend",
@@ -46,6 +46,14 @@
       "nsis": {
         "installMode": "currentUser"
       }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "",
+      "endpoints": [
+        "https://github.com/h4rr0u/Simple-Habit-Tracker/releases/latest/download/latest.json"
+      ]
     }
   }
 }

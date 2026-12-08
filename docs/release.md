@@ -7,8 +7,79 @@
 
 The public version lives in **one** place: `version` in `package.json`. The UI
 reads it through `src/lib/version.ts` (`APP_VERSION` / `APP_VERSION_LABEL`), and
-the README badges use the `shields.io/github/package-json/v` endpoint, so a
-release bump only edits `package.json` + `CHANGELOG.md`.
+the README badges use the `shields.io/github/package-json/v` endpoint, so the
+web side of a release bump only edits `package.json` + `CHANGELOG.md`.
+
+The desktop shell carries the same number twice more, because Cargo and Tauri
+cannot read `package.json`:
+
+| File | Field |
+| --- | --- |
+| `package.json` | `version` — canonical, read by the UI |
+| `src-tauri/tauri.conf.json` | `version` — the NSIS installer/registry version and the updater `latest.json` version |
+| `src-tauri/Cargo.toml` | `[package] version` — must match, else the updater compares the wrong build |
+
+All three are hand-synced in the release checklist below; `src-tauri/Cargo.lock`
+follows on the next `cargo build` (a lock edit by hand is not a release step).
+
+### Release checklist (desktop included)
+
+1. `package.json` → `version` (canonical).
+2. `src-tauri/tauri.conf.json` → `version` — same value.
+3. `src-tauri/Cargo.toml` → `[package] version` — same value.
+4. `CHANGELOG.md` → dated `## [x.y.z]` section; tag `vx.y.z`.
+5. `npm ci && npx tsc --noEmit && npm run lint && npm run test && npm run build`.
+6. `npm run desktop:build` with the env below, then upload the artifacts.
+
+### Desktop updater signing
+
+The in-app updater is `tauri-plugin-updater` (v2); it reads `plugins.updater`
+from `src-tauri/tauri.conf.json`:
+
+- endpoint: `https://github.com/h4rr0u/Simple-Habit-Tracker/releases/latest/download/latest.json`
+  — so whichever release is marked *latest* must carry `latest.json`;
+- `pubkey` is committed as an **empty placeholder**; JSON has no comments, this
+  doc is the note. Never fill it in the repo — it is injected at build time.
+
+One-time key setup (maintainer machine, never committed):
+
+```powershell
+npx @tauri-apps/cli signer generate -w $env:USERPROFILE\.tauri\habit-tracker.key
+```
+
+The command prints the public key and writes the private key (plus a `.pub`
+sibling). Keep the private key out of the repository. A lost key means existing
+installs can never verify another build and users must reinstall manually.
+
+Release build:
+
+```powershell
+$env:TAURI_SIGNING_PRIVATE_KEY = Get-Content $env:USERPROFILE\.tauri\habit-tracker.key -Raw
+$env:TAURI_UPDATER_PUBKEY      = "<public key printed by signer generate>"
+npm run desktop:build
+```
+
+`scripts/build-desktop.mjs` injects `pubkey` from `TAURI_UPDATER_PUBKEY` into the
+generated `desktop/runtime/tauri.build.conf.json` (the committed config stays
+placeholder-only). With `TAURI_SIGNING_PRIVATE_KEY` present the Tauri CLI emits
+and signs the NSIS updater artifact; the script then copies
+`*_x64-setup.nsis.zip` + its `.sig` into `installer/` and writes
+`installer/latest.json` — `version` from `src-tauri/tauri.conf.json`, `pub_date`,
+and one `windows-x86_64` entry whose `url` is
+`.../releases/download/v<version>/<zip>`. An unsigned build skips the feed and
+logs it, so a release can never publish an unverifiable `latest.json`.
+
+Upload these four files to the GitHub Release: `*_x64-setup.exe`,
+`*_x64-setup.nsis.zip`, the `.sig`, and `latest.json`.
+
+Manual verification (CI cannot build the desktop app):
+
+1. Install an older build (e.g. `v1.3.0`).
+2. Publish the newer release with the four files and mark it *latest*.
+3. Start the old install: the update prompt appears, install downloads the zip,
+   verifies the signature, restarts, and the app reports the new version.
+4. Retest with the network blocked: the check fails quietly, no dialog loop.
+
 
 `CHANGELOG.md` is the single source of release history. It follows
 [Keep a Changelog](https://keepachangelog.com/) and Semantic Versioning: every

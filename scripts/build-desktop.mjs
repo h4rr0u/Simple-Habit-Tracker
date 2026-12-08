@@ -31,6 +31,7 @@ import {
   existsSync,
   mkdirSync,
   readdirSync,
+  readFileSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -54,6 +55,8 @@ const TAURI_CLI = join(ROOT, "node_modules", "@tauri-apps", "cli", "tauri.js");
 const BUILD_CONFIG = join(RUNTIME_DIR, "tauri.build.conf.json");
 const TARGET_TRIPLE = "x86_64-pc-windows-msvc";
 const MAX_INSTALLER_BYTES = 250 * 1024 * 1024;
+/** Release host used for the updater feed URLs (also the endpoint in tauri.conf.json). */
+const RELEASES_URL = "https://github.com/h4rr0u/Simple-Habit-Tracker/releases";
 const ENV_FILE = /^\.env(\..*)?$/;
 const DB_FILE = /\.(db|sqlite|sqlite3)(-shm|-wal|-journal)?$/;
 
@@ -418,7 +421,15 @@ async function stageRuntime({ workspace, standaloneDir, fast, node }) {
 
 /* ------------------------------- Tauri ---------------------------------- */
 
-function writeTauriConfig() {
+/**
+ * Generates the `--config` override merged over `src-tauri/tauri.conf.json`.
+ *
+ * The updater needs two things that must not live in the committed config: the
+ * public key (a maintainer artifact) and the release artifact flag. `pubkey`
+ * comes from `TAURI_UPDATER_PUBKEY`; when unset the committed empty placeholder
+ * stays and update checks simply fail until a release build provides it.
+ */
+function writeTauriConfig({ noBundle }) {
   const resources = {
     "../desktop/runtime/package/server.mjs": "resources/server.mjs",
     "../desktop/runtime/package/config.mjs": "resources/config.mjs",
@@ -438,8 +449,18 @@ function writeTauriConfig() {
           installerHooks: "nsis/hooks.nsh",
         },
       },
+      // Emits the NSIS updater artifact (*.nsis.zip + *.sig) next to the exe.
+      createUpdaterArtifact: !noBundle,
     },
   };
+
+  const pubkey = (process.env.TAURI_UPDATER_PUBKEY ?? "").trim();
+  if (pubkey) {
+    config.plugins = { updater: { pubkey } };
+  } else if (!noBundle) {
+    log("TAURI_UPDATER_PUBKEY is not set: the build will not ship a usable updater pubkey.");
+  }
+
   mkdirSync(RUNTIME_DIR, { recursive: true });
   writeFileSync(BUILD_CONFIG, `${JSON.stringify(config, null, 2)}\n`, "utf8");
   log(`Generated Tauri build config: ${BUILD_CONFIG}`);
@@ -490,6 +511,53 @@ function stageDistribution(installerExe) {
   const installerTarget = join(INSTALLER_DIR, basename(installerExe));
   copyFileSync(installerExe, installerTarget);
   log(`Installer copied to ${installerTarget}`);
+}
+
+/* ----------------------------- updater feed ----------------------------- */
+
+/** Reads the release version committed in `src-tauri/tauri.conf.json`. */
+function releaseVersion() {
+  const config = JSON.parse(readFileSync(join(TAURI_DIR, "tauri.conf.json"), "utf8"));
+  const version = String(config.version ?? "").trim();
+  if (!/^\d+\.\d+\.\d+$/.test(version)) {
+    fail(`Unexpected app version in src-tauri/tauri.conf.json: "${version}"`);
+  }
+  return version;
+}
+
+/**
+ * Copies the signed NSIS updater artifact into `installer/` and writes the
+ * `latest.json` the release endpoint serves. The tiny builder mirrors
+ * `buildLatestJson` in `src/lib/update-feed.ts` (Node cannot import TS here);
+ * the CLI only signs when `TAURI_SIGNING_PRIVATE_KEY` is set, so unsigned local
+ * builds skip this step instead of shipping an unverifiable feed.
+ */
+function stageUpdaterFeed() {
+  const nsisDir = join(TAURI_TARGET_DIR, "release", "bundle", "nsis");
+  const zips = readdirSync(nsisDir).filter((name) => name.toLowerCase().endsWith(".nsis.zip"));
+  const signatures = readdirSync(nsisDir).filter((name) => name.toLowerCase().endsWith(".nsis.zip.sig"));
+  if (zips.length !== 1 || signatures.length !== 1) {
+    log("No signed updater artifact (TAURI_SIGNING_PRIVATE_KEY unset); skipping latest.json.");
+    return;
+  }
+
+  const zip = zips[0];
+  const sig = signatures[0];
+  const version = releaseVersion();
+  const signature = readFileSync(join(nsisDir, sig), "utf8").trim();
+  const url = `${RELEASES_URL}/download/v${version}/${encodeURI(zip)}`;
+  const feed = {
+    version,
+    pub_date: new Date().toISOString(),
+    platforms: { "windows-x86_64": { signature, url } },
+  };
+
+  copyFileSync(join(nsisDir, zip), join(INSTALLER_DIR, zip));
+  copyFileSync(join(nsisDir, sig), join(INSTALLER_DIR, sig));
+  const feedFile = join(INSTALLER_DIR, "latest.json");
+  writeFileSync(feedFile, `${JSON.stringify(feed, null, 2)}\n`, "utf8");
+  log(`Updater artifact copied to ${join(INSTALLER_DIR, zip)}`);
+  log(`Updater feed written to ${feedFile} (v${version})`);
 }
 
 /* -------------------------------- Main ---------------------------------- */
@@ -581,7 +649,7 @@ async function main() {
     });
 
     copyNodeRuntime(node.node);
-    writeTauriConfig();
+    writeTauriConfig({ noBundle: options.noBundle });
 
     run(
       options.noBundle ? "Building Tauri release (no bundle)" : "Building Tauri release + NSIS installer",
@@ -604,6 +672,7 @@ async function main() {
     } else {
       const installerExe = verifyInstaller();
       stageDistribution(installerExe);
+      stageUpdaterFeed();
     }
   } finally {
     rmSync(workspace, { recursive: true, force: true });

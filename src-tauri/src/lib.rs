@@ -482,7 +482,9 @@ fn add_web_capability(app: &AppHandle, port: u16, generation: u64) {
         .permission("core:default")
         .permission("allow-desktop-autostart")
         .permission("allow-desktop-restart")
-        .permission("allow-desktop-language");
+        .permission("allow-desktop-language")
+        .permission("updater:default")
+        .permission("process:allow-restart");
     if let Err(error) = app.add_capability(capability) {
         log::error!("failed to register web capability: {error}");
     }
@@ -820,6 +822,8 @@ pub fn run() {
         )
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .plugin(
             tauri_plugin_log::Builder::default()
                 .level(log::LevelFilter::Info)

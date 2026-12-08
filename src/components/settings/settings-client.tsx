@@ -15,6 +15,7 @@ import { AppearanceCard } from "@/components/settings/appearance-card";
 import { DataCard } from "@/components/settings/data-card";
 import { LanguageCard } from "@/components/settings/language-card";
 import { SystemCard } from "@/components/settings/system-card";
+import { UpdateCard } from "@/components/settings/update-card";
 import { useLanguage } from "@/components/language-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -98,6 +99,7 @@ export function SettingsClient({
         <h1 className="text-2xl font-bold tracking-tight">{t("settings.title")}</h1>
         <p className="text-muted-foreground">{t("settings.subtitle")}</p>
       </div>
+      <UpdateCard desktop={desktopAutostart !== null} />
       <LanguageCard />
       <AppearanceCard />
       <DataCard />
