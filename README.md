@@ -252,8 +252,9 @@ preserved: the database lives in `%APPDATA%\HabitTracker\` and its schema is
 migrated automatically on the first launch of the new version.
 
 For major versions you can also use the built-in update check: **Settings →
-Check for updates**. It reads the release manifest from GitHub Releases, so it
-only offers updates the maintainer has published and signed.
+Check for updates**. It reads the release manifest from GitHub Releases, downloads
+the signed installer, verifies it and restarts into the new version — so it only
+offers updates the maintainer has published and signed.
 
 ### Web / source version
 

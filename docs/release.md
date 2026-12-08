@@ -64,22 +64,27 @@ npm run desktop:build
 `scripts/build-desktop.mjs` injects `pubkey` from `TAURI_UPDATER_PUBKEY` into the
 generated `desktop/runtime/tauri.build.conf.json` (the committed config stays
 placeholder-only). With `TAURI_SIGNING_PRIVATE_KEY` present the Tauri CLI emits
-and signs the NSIS updater artifact; the script then copies
-`*_x64-setup.nsis.zip` + its `.sig` into `installer/` and writes
+and signs the NSIS installer; the script then copies the signed
+`*_x64-setup.exe` + its `.sig` into `installer/` and writes
 `installer/latest.json` — `version` from `src-tauri/tauri.conf.json`, `pub_date`,
 and one `windows-x86_64` entry whose `url` is
-`.../releases/download/v<version>/<zip>`. An unsigned build skips the feed and
+`.../releases/download/v<version>/<exe>` and whose `signature` embeds the
+base64 signature straight from the `.sig`. An unsigned build skips the feed and
 logs it, so a release can never publish an unverifiable `latest.json`.
 
-Upload these four files to the GitHub Release: `*_x64-setup.exe`,
-`*_x64-setup.nsis.zip`, the `.sig`, and `latest.json`.
+Upload these **three** files to the GitHub Release: `*_x64-setup.exe`,
+`*_x64-setup.exe.sig`, and `latest.json`. The updater fetches only `latest.json`
+and the `.exe` (the signature lives inside `latest.json`); the `.sig` is kept on
+the release for manual verification. Older v1 builds shipped a `*.nsis.zip` +
+`.sig` pair instead — v1.4.0 uses the signed `.exe` directly.
 
 Manual verification (CI cannot build the desktop app):
 
 1. Install an older build (e.g. `v1.3.0`).
-2. Publish the newer release with the four files and mark it *latest*.
-3. Start the old install: the update prompt appears, install downloads the zip,
-   verifies the signature, restarts, and the app reports the new version.
+2. Publish the newer release with the three files and mark it *latest*.
+3. Start the old install: the update prompt appears, the updater downloads the
+   signed `.exe`, verifies the signature, restarts, and the app reports the new
+   version.
 4. Retest with the network blocked: the check fails quietly, no dialog loop.
 
 

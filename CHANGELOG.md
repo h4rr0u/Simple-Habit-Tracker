@@ -8,9 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.4.0] - 2026-12-08
 
 This release adds a Windows desktop app built on Tauri that wraps the Next.js
-build and runs the Telegram bot as a managed sidecar, plus an animated splash
-screen. Existing data is preserved; no database migration is required. Desktop
-build and install instructions live in `docs/desktop.md`.
+build, runs the Telegram bot as a managed sidecar and updates itself in-app
+through signed release artifacts, plus an animated splash screen. Existing
+data is preserved; no database migration is required. Desktop build and
+install instructions live in `docs/desktop.md`.
 
 ### Added
 
@@ -25,6 +26,10 @@ build and install instructions live in `docs/desktop.md`.
   included.
 - **Animated splash screen** — a brand-reveal choreography on startup with a
   smooth layered dissolve on exit.
+- **In-app auto-update** — the desktop app now checks GitHub Releases for
+  updates (`tauri-plugin-updater`), downloads the signed installer artifact,
+  verifies its signature and restarts. The update feed is `latest.json` on the
+  latest GitHub release; unsigned builds never publish a feed.
 - **Slip dates for negative habits** — the long-term stats query now populates
   slip dates for negative habits, so due-day filtering activates in production.
 
