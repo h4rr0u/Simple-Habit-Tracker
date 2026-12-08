@@ -45,7 +45,7 @@ describe("isNewerVersion", () => {
 });
 
 describe("buildLatestJson", () => {
-  const url = "https://example.test/Habit%20Tracker_1.4.0_x64-setup.nsis.zip";
+  const url = "https://example.test/Habit%20Tracker_1.4.0_x64-setup.exe";
 
   it("emits the updater document with one Windows platform entry", () => {
     const feed = JSON.parse(buildLatestJson("1.4.0", "2026-12-08T10:00:00.000Z", "sig==", url)) as {

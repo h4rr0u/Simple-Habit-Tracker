@@ -428,6 +428,8 @@ async function stageRuntime({ workspace, standaloneDir, fast, node }) {
  * public key (a maintainer artifact) and the release artifact flag. `pubkey`
  * comes from `TAURI_UPDATER_PUBKEY`; when unset the committed empty placeholder
  * stays and update checks simply fail until a release build provides it.
+ * `createUpdaterArtifacts` makes the CLI emit the updater signature next to the
+ * NSIS installer (Tauri 2 signs the `*-setup.exe` itself).
  */
 function writeTauriConfig({ noBundle }) {
   const resources = {
@@ -449,7 +451,7 @@ function writeTauriConfig({ noBundle }) {
           installerHooks: "nsis/hooks.nsh",
         },
       },
-      // Emits the NSIS updater artifact (*.nsis.zip + *.sig) next to the exe.
+      // Emits the updater signature (*-setup.exe.sig) next to the installer.
       createUpdaterArtifacts: !noBundle,
     },
   };
@@ -526,37 +528,67 @@ function releaseVersion() {
 }
 
 /**
- * Copies the signed NSIS updater artifact into `installer/` and writes the
- * `latest.json` the release endpoint serves. The tiny builder mirrors
- * `buildLatestJson` in `src/lib/update-feed.ts` (Node cannot import TS here);
- * the CLI only signs when `TAURI_SIGNING_PRIVATE_KEY` is set, so unsigned local
- * builds skip this step instead of shipping an unverifiable feed.
+ * Picks the signed updater artifact pair from the NSIS bundle folder.
+ *
+ * Tauri 2 signs the installer itself, so a release build yields
+ * `*-setup.exe` + `*-setup.exe.sig`. Older v1 builds shipped a
+ * `*.nsis.zip` + `*.nsis.zip.sig` pair instead; that shape still wins when
+ * present. When several candidates exist, the one named after `version` is used;
+ * otherwise the caller skips instead of guessing.
+ */
+function pickUpdaterArtifact(names, version) {
+  const matchers = [/\.nsis\.zip$/i, /-setup\.exe$/i];
+  for (const matcher of matchers) {
+    const candidates = names.filter(
+      (name) => matcher.test(name) && !name.toLowerCase().endsWith(".sig"),
+    );
+    const usable = candidates.filter((name) => names.includes(`${name}.sig`));
+    if (usable.length === 0) continue;
+    if (usable.length === 1) return { file: usable[0], signature: `${usable[0]}.sig` };
+    const matching = usable.filter((name) => name.includes(`_${version}_`));
+    if (matching.length === 1) return { file: matching[0], signature: `${matching[0]}.sig` };
+    return null;
+  }
+  return null;
+}
+
+/**
+ * Copies the signed updater artifact into `installer/` and writes the
+ * `latest.json` the release endpoint serves. The artifact is the signed NSIS
+ * installer (v2: `*-setup.exe` + `.sig`) or the legacy `*.nsis.zip` pair; the
+ * feed `url` points at whichever filename was staged, because Tauri 2 downloads
+ * the signed installer directly. The tiny builder mirrors `buildLatestJson` in
+ * `src/lib/update-feed.ts` (Node cannot import TS here); the CLI only signs when
+ * `TAURI_SIGNING_PRIVATE_KEY` is set, so unsigned local builds skip this step
+ * instead of shipping an unverifiable feed.
  */
 function stageUpdaterFeed() {
   const nsisDir = join(TAURI_TARGET_DIR, "release", "bundle", "nsis");
-  const zips = readdirSync(nsisDir).filter((name) => name.toLowerCase().endsWith(".nsis.zip"));
-  const signatures = readdirSync(nsisDir).filter((name) => name.toLowerCase().endsWith(".nsis.zip.sig"));
-  if (zips.length !== 1 || signatures.length !== 1) {
+  if (!existsSync(nsisDir)) {
+    log(`No NSIS bundle folder (${nsisDir}); skipping latest.json.`);
+    return;
+  }
+
+  const version = releaseVersion();
+  const artifact = pickUpdaterArtifact(readdirSync(nsisDir), version);
+  if (!artifact) {
     log("No signed updater artifact (TAURI_SIGNING_PRIVATE_KEY unset); skipping latest.json.");
     return;
   }
 
-  const zip = zips[0];
-  const sig = signatures[0];
-  const version = releaseVersion();
-  const signature = readFileSync(join(nsisDir, sig), "utf8").trim();
-  const url = `${RELEASES_URL}/download/v${version}/${encodeURI(zip)}`;
+  const signature = readFileSync(join(nsisDir, artifact.signature), "utf8").trim();
+  const url = `${RELEASES_URL}/download/v${version}/${encodeURI(artifact.file)}`;
   const feed = {
     version,
     pub_date: new Date().toISOString(),
     platforms: { "windows-x86_64": { signature, url } },
   };
 
-  copyFileSync(join(nsisDir, zip), join(INSTALLER_DIR, zip));
-  copyFileSync(join(nsisDir, sig), join(INSTALLER_DIR, sig));
+  copyFileSync(join(nsisDir, artifact.file), join(INSTALLER_DIR, artifact.file));
+  copyFileSync(join(nsisDir, artifact.signature), join(INSTALLER_DIR, artifact.signature));
   const feedFile = join(INSTALLER_DIR, "latest.json");
   writeFileSync(feedFile, `${JSON.stringify(feed, null, 2)}\n`, "utf8");
-  log(`Updater artifact copied to ${join(INSTALLER_DIR, zip)}`);
+  log(`Updater artifact copied to ${join(INSTALLER_DIR, artifact.file)}`);
   log(`Updater feed written to ${feedFile} (v${version})`);
 }
 
