@@ -5,10 +5,12 @@
 
 ## Versioning
 
-The public version lives in **one** place: `version` in `package.json`. The UI
-reads it through `src/lib/version.ts` (`APP_VERSION` / `APP_VERSION_LABEL`), and
-the README badges use the `shields.io/github/package-json/v` endpoint, so the
-web side of a release bump only edits `package.json` + `CHANGELOG.md`.
+The canonical version lives in `version` in `package.json` for the web app;
+`src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml` mirror it for the desktop
+build (see the table below). The UI reads it through `src/lib/version.ts`
+(`APP_VERSION` / `APP_VERSION_LABEL`), and the README badges use the
+`shields.io/github/package-json/v` endpoint, so the web side of a release bump
+only edits `package.json` + `CHANGELOG.md`.
 
 The desktop shell carries the same number twice more, because Cargo and Tauri
 cannot read `package.json`:

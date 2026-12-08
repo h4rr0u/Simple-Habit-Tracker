@@ -16,7 +16,7 @@ Telegram bot. Everything runs on your machine: SQLite storage, no accounts, no c
 
 [![Support](https://img.shields.io/badge/💖_Support_the_author-FF5E5B?style=for-the-badge)](https://www.donationalerts.com/r/h4rr0u)
 
-**Current version: v1.3.0**
+**Current version: v1.4.0**
 
 ## Contents
 
@@ -83,6 +83,7 @@ palettes (violet, emerald, orange, rose). Everything is switchable in
   charts, with reduced-motion support.
 - **Appearance** — light/dark/system theme, five accent palettes (blue, violet,
   emerald, orange, rose) and compact/comfortable density.
+- **Windows desktop app (Tauri)** — a native shell that bundles the web build, runs the optional bot as a managed sidecar and supports autostart.
 - **Windows launchers** — `start.bat`, `update.bat` and optional launch at login.
 - **JSON backups** — one-click export/import of all data for backups and migration.
 - **English and Russian UI** — switch the language in Settings at any time.

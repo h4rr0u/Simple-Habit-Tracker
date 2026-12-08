@@ -13,7 +13,7 @@ most for automated changes and records feature-level decisions.
 
 Habit Tracker is a **local-first** Next.js 15 (App Router) app. It stores data
 in SQLite (`better-sqlite3` + Drizzle) and ships an optional grammY Telegram
-bot. Current version: **v1.1.0**. Historical code-audit
+bot. Current version: **v1.4.0**. Historical code-audit
 reports keep their original draft numbering and are not renamed — that numbering
 was internal and does not describe the released version. Avoid adding heavy server-side
 dependencies (Puppeteer, headless browsers, cloud services) unless there is no
