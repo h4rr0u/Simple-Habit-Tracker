@@ -5,6 +5,56 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0] - 2026-12-08
+
+This release adds a Windows desktop app built on Tauri that wraps the Next.js
+build and runs the Telegram bot as a managed sidecar, plus an animated splash
+screen. Existing data is preserved; no database migration is required. Desktop
+build and install instructions live in `docs/desktop.md`.
+
+### Added
+
+- **Desktop app (Tauri)** — a native Windows shell that bundles the Next.js
+  production build and manages the embedded Telegram bot plus Next server
+  lifecycle through a Rust sidecar. Native autostart is configured through
+  desktop-only Server Actions with atomic config writes, and the bot no longer
+  calls `process.exit` on a missing token (it returns `false` instead). A
+  middleware loopback guard restricts desktop-only routes to `127.0.0.1` /
+  `localhost`, and `SystemCard` shows a desktop-managed hint when running inside
+  the shell. Build scripts, `docs/desktop.md` and colocated Vitest tests are
+  included.
+- **Animated splash screen** — a brand-reveal choreography on startup with a
+  smooth layered dissolve on exit.
+- **Slip dates for negative habits** — the long-term stats query now populates
+  slip dates for negative habits, so due-day filtering activates in production.
+
+### Changed
+
+- **Shared date-key module** — extracted `toKey` / `fromKey` / `weekKeyOf` /
+  `WEEK_STARTS_ON` into one module and migrated `streaks`, `xp`, `habit-target`,
+  `analytics`, `report` and `long-term-stats` to it.
+- **Desktop resources reorganization** — nested `resources/`, staged `dist` and
+  the installer, and relocated the legacy launchers.
+- **Shared action/schema helpers** — new `action-result.ts` and
+  `schedule-schema.ts` (with an `intervalDays` cap of 366); `tsconfig` now
+  excludes `desktop/runtime/dist`.
+
+### Fixed
+
+- **DST-safe XP iteration** — replaced raw millisecond math with `date-fns`
+  `addDays`, so XP and level progress stay correct across 23- and 25-hour
+  daylight-saving transitions.
+- **Negative-habit completion rate** — the monthly completed value in long-term
+  stats is now clamped to `[0, scheduled]`.
+- **Weekly quota** — earned at most once per week in analytics, with the dedup
+  and empty-`slipDates` cases locked by tests.
+- **Long-term stats slip filtering** — due-day slip filtering now applies
+  correctly in long-term stats.
+- **Report streak** — persisted freeze history is threaded into the report
+  streak calculation.
+- **Bot chat id guard** — added a guard on the bot chat id.
+- **Splash dissolve** — fixed the layered dissolve transition on splash exit.
+
 ## [1.3.0] - 2026-12-05
 
 This release introduces backup format v2 for full-data export/import. Existing
@@ -119,6 +169,7 @@ start.
 
 - Initial release.
 
+[1.4.0]: https://github.com/h4rr0u/Simple-Habit-Tracker/releases/tag/v1.4.0
 [1.3.0]: https://github.com/h4rr0u/Simple-Habit-Tracker/releases/tag/v1.3.0
 [1.2.0]: https://github.com/h4rr0u/Simple-Habit-Tracker/releases/tag/v1.2.0
 [1.1.0]: https://github.com/h4rr0u/Simple-Habit-Tracker/releases/tag/v1.1.0
