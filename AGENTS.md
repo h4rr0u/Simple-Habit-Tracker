@@ -38,19 +38,13 @@ Desktop builds also require Node 22, Rust MSVC and the Windows SDK — see
 - All user-facing text lives in `src/locales/{ru,en}.json`; never hardcode strings.
 - Mutations go through Server Actions with Zod, returning `{ ok, data } | { ok:false, error }`.
 
-## Known gotchas
-- `/habits` grid: `positionX`/`positionY` are the source of truth; `@dnd-kit/core` only, never `@dnd-kit/sortable`.
-- `src/components/ui/dialog.tsx`: never set `pointerEvents` inline while open — breaks the Radix modal; gate on `useIsPresent()`.
-- Recharts must be client-only (`ssr: false`), coloured via CSS vars from `chart-theme.ts`.
-- Components consume design tokens, never hex; `--primary` as text must be `--primary-text`.
-- Reuse `src/lib/*` engines instead of re-implementing streak/schedule/completion math.
-
 ## Documentation map (read on demand, do not load everything)
-- `docs/architecture.md` — overview, load-bearing patterns, directory layout
-- `docs/conventions.md` — code conventions, animation and i18n rules
-- `docs/theming.md` — accent tokens, WCAG contrast tables, success/period tokens
+- `docs/architecture.md` — overview, load-bearing patterns (incl. `/habits` `positionX`/`positionY` DnD grid, client-only Recharts), directory layout
+- `docs/conventions.md` — code conventions, animation/i18n rules, dialog `pointerEvents`, reuse `src/lib/*` engines
+- `docs/theming.md` — accent tokens, WCAG contrast tables, success/period tokens, design tokens over hex
 - `docs/release.md` — versioning, changelog rules, v1.1.0 publication record
 - `docs/feature-history.md` — per-feature notes and rationale
 - `docs/desktop.md` — Windows desktop build, install/upgrade, data adoption, troubleshooting
+- `docs/screenshots/` — README with demo-seed + screenshot regeneration steps
 - `docs/archive/AGENTS-original.md` — pre-split AGENTS.md, kept verbatim
 - `docs/superpowers/` — implementation plans and specs
