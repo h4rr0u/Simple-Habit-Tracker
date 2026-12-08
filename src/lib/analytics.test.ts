@@ -134,6 +134,23 @@ describe("buildDayContributions", () => {
     expect(underQuotaDays.map((d) => d.completed)).toEqual([0, 0, 0, 0, 0, 0, 0]);
   });
 
+  it("de-duplicates same-day check-ins when counting toward a weekly quota", () => {
+    const weekly: Schedule = { mode: "weekly", timesPerWeek: 2 };
+    const weekStart = new Date(2025, 10, 3);
+    const weekEnd = new Date(2025, 10, 5);
+
+    // Two check-ins on day 1 (one day) + one on day 2: only two distinct
+    // days count, so the quota is earned on day 2, not on the duplicate day 1.
+    const rows = [
+      checkin({ date: key(2025, 11, 3) }),
+      checkin({ date: key(2025, 11, 3) }),
+      checkin({ date: key(2025, 11, 4) }),
+    ];
+    const history = buildHabitHistory(habit({ schedule: weekly }), rows);
+    const days = buildDayContributions([history], weekStart, weekEnd);
+    expect(days.map((d) => d.completed)).toEqual([0, 1, 0]);
+  });
+
   it("returns zeros when no habits are given", () => {
     const days = buildDayContributions([], FROM, TO);
     expect(days.map((d) => d.scheduled)).toEqual([0, 0, 0]);

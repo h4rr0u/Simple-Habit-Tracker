@@ -142,6 +142,21 @@ describe("buildLongTermStats", () => {
     expect(stats.points[0].completionRate).toBeCloseTo(27 / 31, 5);
   });
 
+  it("treats a present-but-empty slip list as zero slips, not as the check-in count", () => {
+    const stats = buildLongTermStats(
+      [habit({ type: "negative" })],
+      // `slipDates: []` is present (truthy array), so the branch counts 0 slips
+      // and ignores the 4 raw check-ins instead of clamping them against the
+      // schedule.
+      [{ habitId: 1, month: "2024-01", completed: 0, checkins: 4, slipDates: [] }],
+      "12",
+      new Date(2024, 0, 31)
+    );
+
+    // 31 scheduled days − 0 slips = full completion.
+    expect(stats.points[0].completionRate).toBe(1);
+  });
+
   it("clamps the rate to 100% when check-ins exceed the schedule", () => {
     const stats = buildLongTermStats(
       [habit()],

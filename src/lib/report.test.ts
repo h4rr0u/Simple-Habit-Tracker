@@ -126,6 +126,35 @@ describe("buildReport", () => {
     expect(report.habits[0].checkins).toHaveLength(2);
     expect(report.habits[0].checkins[0].value).toBe(4);
   });
+  it("uses the persisted freeze history for the current streak", () => {
+    const rows = [checkin("2025-11-09"), checkin("2025-11-03")];
+
+    // One freeze covers 8 Nov; 7 Nov then breaks the walk.
+    const withoutHistory = buildReport(
+      [habit({ freezeBank: 1 })],
+      new Map([[1, rows]]),
+      "7",
+      TODAY
+    );
+    expect(withoutHistory.habits[0].currentStreak).toBe(1);
+
+    // Persisted paid gaps let the walk reach the 3 Nov check-in.
+    const paid = new Set([
+      "2025-11-08",
+      "2025-11-07",
+      "2025-11-06",
+      "2025-11-05",
+      "2025-11-04",
+    ]);
+    const withHistory = buildReport(
+      [habit({ freezeBank: 1 })],
+      new Map([[1, rows]]),
+      "7",
+      TODAY,
+      new Map([[1, { paid, blocked: new Set<string>() }]])
+    );
+    expect(withHistory.habits[0].currentStreak).toBe(2);
+  });
 });
 
 describe("buildCsv", () => {

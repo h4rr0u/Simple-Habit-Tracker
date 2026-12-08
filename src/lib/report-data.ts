@@ -2,6 +2,7 @@ import { asc, inArray, isNull } from "drizzle-orm";
 
 import { db } from "@/db";
 import { checkins, habits, type Checkin } from "@/db/schema";
+import { getFreezeHistories } from "@/db/queries";
 import { buildReport } from "@/lib/report";
 import type { ReportData, ReportPeriod } from "@/types/reports";
 
@@ -40,5 +41,7 @@ export async function loadReportData(
     }
   }
 
-  return buildReport(habitRows, rowsByHabit, period, today);
+  const freezeHistories = await getFreezeHistories();
+
+  return buildReport(habitRows, rowsByHabit, period, today, freezeHistories);
 }

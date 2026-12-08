@@ -504,7 +504,8 @@ bot.on("callback_query:data", async (ctx) => {
 /* ------------------------- value input by text ------------------------ */
 
 bot.on("message:text", async (ctx) => {
-  const chatId = ctx.chat.id;
+  const chatId = ctx.chat?.id;
+  if (chatId == null) return;
   const pending = pendingInputs.get(chatId);
   if (!pending) return;
 

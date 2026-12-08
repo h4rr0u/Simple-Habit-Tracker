@@ -18,6 +18,7 @@ import {
 import {
   calculateCurrentStreak,
   calculateLongestStreak,
+  type FreezeHistory,
 } from "@/lib/streaks";
 import type {
   ReportData,
@@ -88,7 +89,8 @@ function buildHabitReport(
   habit: Habit,
   rows: Checkin[],
   from: Date,
-  to: Date
+  to: Date,
+  freezeHistory?: FreezeHistory
 ): ReportHabit {
   const schedule = habit.schedule as unknown as Schedule;
   // Negative habits store slips; buildCompletionCheckins inverts them into
@@ -137,7 +139,8 @@ function buildHabitReport(
       schedule,
       habit.freezeBank,
       to,
-      habit.createdAt
+      habit.createdAt,
+      freezeHistory
     ).streak,
     longestStreak: calculateLongestStreak(
       history.effective,
@@ -153,16 +156,27 @@ function buildHabitReport(
  *
  * `rowsByHabit` contains raw check-ins (not pre-filtered by target), so the
  * history section can show below-target values and slips as well.
+ *
+ * `freezeHistories` is the persisted paid/blocked gap state, so the report's
+ * current streak matches the streak rendered by the UI instead of re-spending
+ * freezes from scratch.
  */
 export function buildReport(
   habits: Habit[],
   rowsByHabit: ReadonlyMap<number, Checkin[]>,
   period: ReportPeriod,
-  today: Date = new Date()
+  today: Date = new Date(),
+  freezeHistories: ReadonlyMap<number, FreezeHistory> = new Map()
 ): ReportData {
   const { from, to } = reportRange(period, habits, today);
   const reportHabits = habits.map((habit) =>
-    buildHabitReport(habit, rowsByHabit.get(habit.id) ?? [], from, to)
+    buildHabitReport(
+      habit,
+      rowsByHabit.get(habit.id) ?? [],
+      from,
+      to,
+      freezeHistories.get(habit.id)
+    )
   );
 
   const totals = reportHabits.reduce<ReportTotals>(
