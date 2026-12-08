@@ -23,7 +23,8 @@ Telegram bot. Everything runs on your machine: SQLite storage, no accounts, no c
 - [Screenshots](#screenshots)
 - [Features](#features)
 - [Tech stack](#tech-stack)
-- [Installation for beginners](#installation-for-beginners)
+- [Installation](#installation)
+- [Run from source (web version)](#run-from-source-web-version)
 - [Telegram bot (optional)](#telegram-bot-optional)
 - [Backups](#backups)
 - [Updating](#updating)
@@ -95,46 +96,75 @@ Next.js 15 (App Router) · TypeScript · Tailwind CSS 4 + shadcn/ui · SQLite
 (better-sqlite3, WAL) + Drizzle ORM · Recharts · framer-motion · @dnd-kit/core ·
 next-themes · grammY + node-cron.
 
-## Installation for beginners
+## Installation
 
-You do **not** need to be a programmer or use a terminal. The first launch takes
-2–3 minutes because the app downloads and configures everything automatically.
+The recommended way is the **Windows desktop app** — a native build that needs
+no Node.js, no terminal and no administrator rights.
 
-### Step 1. Install Node.js
+### Step 1. Download the installer
 
-Node.js is the free runtime the tracker needs.
+Open the [Releases page](https://github.com/h4rr0u/Simple-Habit-Tracker/releases)
+and download the installer from the latest release:
 
-1. Open <https://nodejs.org/en>.
-2. Click the big **LTS** button — this is the stable version (22 or newer). The
-   **Current** version also works, but LTS is safer.
-3. Run the downloaded installer and keep clicking **Next** until it finishes.
-   You do not need to change any checkboxes.
+```
+Habit Tracker_1.4.0_x64-setup.exe   (~40 MB)
+```
 
-### Step 2. Download the project
+### Step 2. Run it
 
-1. On the project page on GitHub, click the green **Code** button → **Download ZIP**.
-2. Extract the archive into a convenient folder.
-   Important: extract it first — do not run the tracker directly from the ZIP file.
+Double-click the downloaded file and follow the setup wizard.
 
-### Step 3. Start the tracker
+- **Windows x64** only.
+- Installs **per user** — no administrator rights and no system-wide changes.
+- The webview runtime and Node.js are bundled inside the app, so nothing else
+  has to be installed.
+- Your data stays on your machine in a local SQLite database — no accounts, no
+  cloud.
 
-Double-click **`start.bat`** in the project folder.
+### Step 3. Launch Habit Tracker
 
-- On the first launch you will see "Installing dependencies, this may take a
-  couple of minutes..." — wait 2–3 minutes and do not close the window.
-- The launcher then creates the database and starts the tracker.
-- When you see `[web]` lines in the window, open **<http://localhost:3000>** in
-  your browser.
-
-The black console window is the tracker's engine. While it is open, the tracker
-is running; closing the window (or pressing `Ctrl+C`) stops it. Next time just
-double-click `start.bat` again — startup will be much faster.
-
-If something goes wrong, the window stays open and shows the error text so you
-can read or copy it before closing.
+Start it from the Start menu or the desktop shortcut. A short splash screen
+appears, then the tracker opens in its own window.
 
 Telegram reminders are optional and configured separately — see
 [Telegram bot (optional)](#telegram-bot-optional).
+
+### Where the data lives
+
+Everything is stored locally in a SQLite database
+(`%APPDATA%\HabitTracker\data\habit-tracker.db`) — no accounts and no cloud.
+To make a backup, open **Settings → Data** and export a JSON file.
+
+## Run from source (web version)
+
+The web version is still fully supported and runs in your browser from the same
+code base. It is the right choice on macOS and Linux, for working on the code,
+or if you simply prefer a browser tab over a native window. It needs
+**Node.js ≥ 22.9** and npm.
+
+### Quick start with `start.bat` (Windows)
+
+1. Install Node.js from <https://nodejs.org/en> — click the big **LTS** button
+   (22 or newer) and keep clicking **Next** until it finishes; no checkboxes
+   need changing.
+2. Download the project: on GitHub click the green **Code** button →
+   **Download ZIP**, then extract the archive into a convenient folder.
+   Important: extract it first — do not run the tracker directly from the ZIP.
+3. Double-click **`start.bat`** in the project folder.
+
+On the first launch you will see "Installing dependencies, this may take a
+couple of minutes..." — wait 2–3 minutes and do not close the window. The
+launcher then creates the database and starts the tracker; when `[web]` lines
+appear, open **<http://localhost:3000>** in your browser.
+
+The black console window is the tracker's engine: while it is open, the tracker
+is running; closing it (or pressing `Ctrl+C`) stops it. Next time just
+double-click `start.bat` again — startup will be much faster. If something goes
+wrong, the window stays open and shows the error text so you can read or copy it
+before closing.
+
+The web version keeps its data in `data\habit-tracker.db` inside the project
+folder.
 
 ### What `start.bat` does
 
@@ -149,18 +179,13 @@ Telegram reminders are optional and configured separately — see
 
 ### Troubleshooting
 
-- **"Node.js not found"** — install Node.js (Step 1) and run `start.bat` again.
+- **"Node.js not found"** — install Node.js (step 1) and run `start.bat` again.
 - **The window flashed and closed** — run `start.bat` again. On errors it now
   stays open and shows the message; copy it into a GitHub issue.
 - **Port 3000 is busy** — close another tracker window or the program using that
   port, then start again.
 - **No Telegram reminders** — make sure the file is named exactly `.env` (not
   `.env.txt`) and that `TELEGRAM_BOT_TOKEN` is filled in.
-
-### Where the data lives
-
-Everything is stored locally in `data\habit-tracker.db` — no accounts and no
-cloud. To make a backup, open **Settings → Data** and export a JSON file.
 
 ## Telegram bot (optional)
 
@@ -218,6 +243,20 @@ to move your data between machines.
 
 ## Updating
 
+### Desktop app (installer)
+
+Download the installer for the new version from the
+[Releases page](https://github.com/h4rr0u/Simple-Habit-Tracker/releases) and run
+it over the existing installation — do not uninstall first. Your data is
+preserved: the database lives in `%APPDATA%\HabitTracker\` and its schema is
+migrated automatically on the first launch of the new version.
+
+For major versions you can also use the built-in update check: **Settings →
+Check for updates**. It reads the release manifest from GitHub Releases, so it
+only offers updates the maintainer has published and signed.
+
+### Web / source version
+
 Before updating, stop the tracker: press `Ctrl+C` in the black console window
 (or close it). The updater refuses to run while port 3000 is busy, so the
 database is never changed behind a running server.
@@ -226,7 +265,7 @@ Then double-click **`update.bat`**. It always saves a copy of the SQLite
 database to `backup\` first (`habit-tracker-YYYY-MM-DD.db`), so your habits and
 check-ins are protected even if an update goes wrong.
 
-### Git version (cloned repository)
+#### Git version (cloned repository)
 
 If the project folder contains `.git`, `update.bat` runs
 `scripts\update.mjs`, which:
@@ -244,7 +283,7 @@ If a migration fails, the updater stops, prints the error and **keeps** the
 backup. Restore `data\habit-tracker.db` from `backup\` or contact the
 developer before trying again.
 
-### ZIP version (downloaded as an archive)
+#### ZIP version (downloaded as an archive)
 
 A ZIP copy has no `.git` folder, so automatic updates are not available.
 `update.bat` shows the same instructions instead of failing:
@@ -280,8 +319,10 @@ tracker start automatically when you log into Windows.
 
 ## For developers
 
-Requirements: **Node.js ≥ 22.9** and npm. The Windows launchers (`start.bat`,
-`update.bat`) are optional — on macOS and Linux use the npm scripts below.
+Requirements: **Node.js ≥ 22.9** and npm — this applies to the source/web path
+only; the desktop installer bundles its own runtime. The Windows launchers
+(`start.bat`, `update.bat`) are optional — on macOS and Linux use the npm
+scripts below.
 
 ```bash
 git clone https://github.com/h4rr0u/Simple-Habit-Tracker.git
