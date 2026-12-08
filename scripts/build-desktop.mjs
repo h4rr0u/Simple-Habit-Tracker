@@ -450,7 +450,7 @@ function writeTauriConfig({ noBundle }) {
         },
       },
       // Emits the NSIS updater artifact (*.nsis.zip + *.sig) next to the exe.
-      createUpdaterArtifact: !noBundle,
+      createUpdaterArtifacts: !noBundle,
     },
   };
 
