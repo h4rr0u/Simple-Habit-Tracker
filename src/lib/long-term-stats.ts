@@ -59,6 +59,12 @@ export interface MonthlyCompletionRow {
   month: string;
   completed: number;
   checkins: number;
+  /**
+   * Optional raw slip dates (`YYYY-MM-DD`) for negative habits. When present,
+   * slips falling on non-due days are ignored; otherwise the slip count is
+   * clamped to the scheduled units.
+   */
+  slipDates?: string[];
 }
 
 /** One point of the long-term line chart. */
@@ -74,6 +80,12 @@ export interface LongTermStats {
   points: LongTermTrendPoint[];
   /** False → the UI renders the insufficient-data empty state. */
   hasData: boolean;
+}
+
+/** Parses an ISO day key (`YYYY-MM-DD`) back into a local Date (midnight). */
+function parseDayKey(value: string): Date {
+  const [year, month, day] = value.split("-").map(Number);
+  return new Date(year, month - 1, day);
 }
 
 /**
@@ -151,9 +163,18 @@ export function buildLongTermStats(
       const row = completions.get(`${habit.id}:${monthKey}`);
       if (habit.type === "negative") {
         // A check-in on a negative habit is a slip, not a completion. Slips on
-        // non-due days must not inflate the rate, so the clean-day count is
-        // clamped to [0, habitScheduled].
-        const slips = row?.checkins ?? 0;
+        // non-due days must not reduce the clean-day count, so when raw slip
+        // dates are available only due-day slips inside the month are counted.
+        const slips = row?.slipDates
+          ? row.slipDates
+              .map(parseDayKey)
+              .filter(
+                (slipDay) =>
+                  slipDay >= monthStart &&
+                  slipDay <= effectiveEnd &&
+                  isHabitDueOn(habit.schedule, slipDay, habit.createdAt)
+              ).length
+          : row?.checkins ?? 0;
         completed += Math.min(Math.max(habitScheduled - slips, 0), habitScheduled);
       } else {
         // A check-in on a non-due day must not push the rate above 100%.

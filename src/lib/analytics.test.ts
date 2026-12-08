@@ -96,25 +96,24 @@ describe("buildDayContributions", () => {
     const rows = [checkin(), checkin({ date: key(2025, 11, 4) }), checkin({ date: key(2025, 11, 5) })];
     const history = buildHabitHistory(habit({ schedule: twiceAWeek }), rows);
     const days = buildDayContributions([history], FROM, TO);
-    // Every day is scheduled 2/7; the first two check-ins earn a unit each,
-    // the third is above quota and earns nothing.
+    // Every day is scheduled 2/7; the quota is earned once, on the day the
+    // second check-in of the week lands.
     expect(days.map((d) => d.scheduled)).toEqual([2 / 7, 2 / 7, 2 / 7]);
-    expect(days.map((d) => d.completed)).toEqual([1, 1, 0]);
+    expect(days.map((d) => d.completed)).toEqual([0, 1, 0]);
   });
 
-  it("caps weekly completed units at the quota at the boundary", () => {
+  it("earns a weekly unit exactly once, on the day the quota is reached", () => {
     const weekly: Schedule = { mode: "weekly", timesPerWeek: 3 };
     const weekStart = new Date(2025, 10, 3);
     const weekEnd = new Date(2025, 10, 9);
 
-    // Exactly the quota: every check-in earns a unit.
     const atQuota = [3, 4, 5].map((d) => checkin({ date: key(2025, 11, d) }));
     const atQuotaDays = buildDayContributions(
       [buildHabitHistory(habit({ schedule: weekly }), atQuota)],
       weekStart,
       weekEnd
     );
-    expect(atQuotaDays.map((d) => d.completed)).toEqual([1, 1, 1, 0, 0, 0, 0]);
+    expect(atQuotaDays.map((d) => d.completed)).toEqual([0, 0, 1, 0, 0, 0, 0]);
 
     // Quota + 1: the extra check-in earns no additional credit.
     const overQuota = [3, 4, 5, 6].map((d) => checkin({ date: key(2025, 11, d) }));
@@ -123,7 +122,16 @@ describe("buildDayContributions", () => {
       weekStart,
       weekEnd
     );
-    expect(overQuotaDays.map((d) => d.completed)).toEqual([1, 1, 1, 0, 0, 0, 0]);
+    expect(overQuotaDays.map((d) => d.completed)).toEqual([0, 0, 1, 0, 0, 0, 0]);
+
+    // Under quota: nothing is earned anywhere in the week.
+    const underQuota = [3, 4].map((d) => checkin({ date: key(2025, 11, d) }));
+    const underQuotaDays = buildDayContributions(
+      [buildHabitHistory(habit({ schedule: weekly }), underQuota)],
+      weekStart,
+      weekEnd
+    );
+    expect(underQuotaDays.map((d) => d.completed)).toEqual([0, 0, 0, 0, 0, 0, 0]);
   });
 
   it("returns zeros when no habits are given", () => {

@@ -23,9 +23,9 @@ import {
  *
  * A habit-day counts as "completed" when a check-in exists and meets the
  * habit's target (presence is enough for binary/negative habits). Weekly-quota
- * habits contribute `timesPerWeek / 7` scheduled units per day and earn one
- * unit per counting check-in (capped at the quota), so rates stay comparable
- * across schedule modes.
+ * habits contribute `timesPerWeek / 7` scheduled units per day and earn a
+ * single unit in the week their quota is met (on the day of the Nth check-in),
+ * so rates stay comparable across schedule modes.
  */
 
 /** Monday-based week start, matching the streak engine. */
@@ -103,12 +103,12 @@ function prepare(history: HabitHistory): PreparedHabit {
   const dates = new Set(history.effective.map((c) => c.date));
   const weekDates = new Map<string, string[]>();
   if (history.schedule.mode === "weekly") {
-    const sorted = [...history.effective].sort((a, b) => a.date.localeCompare(b.date));
-    for (const checkin of sorted) {
-      const weekKey = weekKeyOf(fromKey(checkin.date));
+    const sorted = [...new Set(history.effective.map((c) => c.date))].sort();
+    for (const date of sorted) {
+      const weekKey = weekKeyOf(fromKey(date));
       const bucket = weekDates.get(weekKey);
-      if (bucket) bucket.push(checkin.date);
-      else weekDates.set(weekKey, [checkin.date]);
+      if (bucket) bucket.push(date);
+      else weekDates.set(weekKey, [date]);
     }
   }
   return {
@@ -130,8 +130,10 @@ function contribute(prepared: PreparedHabit, day: Date, key: string) {
     if (quota <= 0) return ZERO_CONTRIBUTION;
     const week = prepared.weekDates.get(weekKeyOf(day)) ?? [];
     const countUpTo = countDatesUpTo(week, key);
-    const counts = prepared.dates.has(key) && countUpTo <= quota;
-    return { scheduled: quota / 7, completed: counts ? 1 : 0 };
+    // A weekly quota is earned exactly once per week, on the day the Nth
+    // check-in of that week lands; earlier and later days earn nothing.
+    const reached = countUpTo === quota && prepared.dates.has(key);
+    return { scheduled: quota / 7, completed: reached ? 1 : 0 };
   }
 
   if (!isHabitDueOn(schedule, day, prepared.anchorDate)) return ZERO_CONTRIBUTION;

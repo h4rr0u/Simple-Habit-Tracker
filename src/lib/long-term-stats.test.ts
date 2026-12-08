@@ -166,6 +166,62 @@ describe("buildLongTermStats", () => {
     expect(stats.points[0].completionRate).toBeLessThanOrEqual(1);
   });
 
+  it("ignores negative-habit slips on non-due days", () => {
+    const stats = buildLongTermStats(
+      [habit({ type: "negative", schedule: { mode: "specific_days", daysOfWeek: [1] } })],
+      // Jan 2 2024 is a Tuesday; only Mondays are due, so the slip is ignored.
+      [{ habitId: 1, month: "2024-01", completed: 0, checkins: 1, slipDates: ["2024-01-02"] }],
+      "12",
+      new Date(2024, 0, 31)
+    );
+
+    // 5 Mondays, no due-day slips → every due day is clean.
+    expect(stats.points[0].completionRate).toBe(1);
+  });
+
+  it("counts negative-habit slips on due days and clamps at zero", () => {
+    const schedule: LongTermHabit["schedule"] = { mode: "specific_days", daysOfWeek: [1] };
+    const stats = buildLongTermStats(
+      [habit({ type: "negative", schedule })],
+      [
+        {
+          habitId: 1,
+          month: "2024-01",
+          completed: 0,
+          checkins: 3,
+          // Jan 1 and Jan 8 are Mondays (due); Jan 2 is a non-due Tuesday.
+          slipDates: ["2024-01-01", "2024-01-08", "2024-01-02"],
+        },
+      ],
+      "12",
+      new Date(2024, 0, 31)
+    );
+    expect(stats.points[0].completionRate).toBeCloseTo(3 / 5, 5);
+
+    const clamped = buildLongTermStats(
+      [habit({ type: "negative", schedule })],
+      [
+        {
+          habitId: 1,
+          month: "2024-01",
+          completed: 0,
+          checkins: 6,
+          slipDates: [
+            "2024-01-01",
+            "2024-01-08",
+            "2024-01-15",
+            "2024-01-22",
+            "2024-01-29",
+            "2024-01-30",
+          ],
+        },
+      ],
+      "12",
+      new Date(2024, 0, 31)
+    );
+    expect(clamped.points[0].completionRate).toBe(0);
+  });
+
   it("ignores rows for months outside the window and for other habits", () => {
     const stats = buildLongTermStats(
       [habit({ id: 1 }), habit({ id: 2 })],
