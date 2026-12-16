@@ -31,7 +31,6 @@ Desktop builds also require Node 22, Rust MSVC and the Windows SDK — see
 - Tests — colocated `*.test.ts` beside the module under test (`src/lib/`, `src/actions/`, `src/app/profile/`)
 
 ## Hard rules
-- Minimal diffs, follow existing style, no unrelated refactors.
 - Never edit generated files: `drizzle/meta/`, `.next/`, `package-lock.json` (except a release bump).
 - Schema changes go through migrations, never by hand.
 - Never commit secrets or `.env` files (`.env.example` stays committed).
