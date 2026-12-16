@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -140,6 +141,24 @@ describe("readTelegramSettings", () => {
     assert.deepEqual(readTelegramSettings(layout), { enabled: true, token: TOKEN });
   });
 
+  it("falls back to the data-root .env when the config token is blank", () => {
+    const layout = layoutFor({ HABIT_DATA_DIR: join(workspace, "telegram-blank-config") });
+    mkdirSync(layout.dataDir, { recursive: true });
+    writeFileSync(layout.configFile, JSON.stringify({ telegramBot: true, telegramBotToken: "  " }));
+    writeFileSync(layout.envFile, `TELEGRAM_BOT_TOKEN=${TOKEN}\n`);
+    assert.deepEqual(readTelegramSettings(layout), { enabled: true, token: TOKEN });
+
+    const web = buildChildEnv(layout, {
+      kind: "web",
+      telegram: { enabled: false, token: "" },
+      baseEnv: {},
+    });
+    assert.deepEqual(JSON.parse(web.HABIT_DESKTOP_STARTUP_TELEGRAM), {
+      telegramBot: true,
+      tokenHash: createHash("sha256").update(TOKEN).digest("hex"),
+    });
+  });
+
   it("stays disabled without a token", () => {
     const layout = layoutFor({ HABIT_DATA_DIR: join(workspace, "telegram-notoken") });
     mkdirSync(layout.dataDir, { recursive: true });
@@ -188,6 +207,50 @@ describe("buildChildEnv", () => {
     const telegram = { enabled: true, token: TOKEN };
     assert.equal(buildChildEnv(layout, { kind: "web", telegram, baseEnv }).RUN_MIGRATIONS, "1");
     assert.equal(buildChildEnv(layout, { kind: "bot", telegram, baseEnv }).RUN_MIGRATIONS, "0");
+  });
+
+  it("passes a hashed startup Telegram snapshot to the web child only", () => {
+    const dataDir = join(workspace, "env-snapshot");
+    mkdirSync(dataDir, { recursive: true });
+    const layout = layoutFor({ HABIT_DATA_DIR: dataDir });
+    writeFileSync(layout.configFile, JSON.stringify({ telegramBot: false, telegramBotToken: TOKEN }));
+
+    const web = buildChildEnv(layout, {
+      kind: "web",
+      telegram: { enabled: false, token: "" },
+      baseEnv,
+    });
+    const snapshot = JSON.parse(web.HABIT_DESKTOP_STARTUP_TELEGRAM);
+    assert.deepEqual(snapshot, {
+      telegramBot: false,
+      tokenHash: createHash("sha256").update(TOKEN).digest("hex"),
+    });
+    assert.equal(web.HABIT_DESKTOP_STARTUP_TELEGRAM.includes(TOKEN), false);
+
+    const bot = buildChildEnv(layout, {
+      kind: "bot",
+      telegram: { enabled: false, token: "" },
+      baseEnv,
+    });
+    assert.equal(bot.HABIT_DESKTOP_STARTUP_TELEGRAM, undefined);
+  });
+
+  it("includes a legacy .env token in the startup snapshot hash", () => {
+    const dataDir = join(workspace, "env-snapshot-legacy");
+    mkdirSync(dataDir, { recursive: true });
+    const layout = layoutFor({ HABIT_DATA_DIR: dataDir });
+    writeFileSync(layout.configFile, JSON.stringify({ telegramBot: false }));
+    writeFileSync(layout.envFile, `TELEGRAM_BOT_TOKEN=${TOKEN}\n`);
+
+    const web = buildChildEnv(layout, {
+      kind: "web",
+      telegram: { enabled: false, token: "" },
+      baseEnv,
+    });
+    assert.deepEqual(JSON.parse(web.HABIT_DESKTOP_STARTUP_TELEGRAM), {
+      telegramBot: false,
+      tokenHash: createHash("sha256").update(TOKEN).digest("hex"),
+    });
   });
 });
 

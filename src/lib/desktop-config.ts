@@ -1,9 +1,10 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   mkdirSync,
   readFileSync,
   renameSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
@@ -30,6 +31,9 @@ export const DESKTOP_CONFIG_DEFAULTS = Object.freeze({
 export interface DesktopConfigPatch {
   telegramBot?: boolean;
   autostart?: boolean;
+  telegramBotToken?: string;
+  telegramBotId?: number;
+  telegramBotUsername?: string;
 }
 
 /** Parsed config; unknown keys (including the token) are preserved verbatim. */
@@ -37,10 +41,25 @@ export interface DesktopConfig {
   telegramBot: boolean;
   autostart: boolean;
   telegramBotToken?: string;
+  telegramBotId?: number;
+  telegramBotUsername?: string;
   [key: string]: unknown;
 }
 
+/** Non-secret fingerprint of the bot configuration captured at app start. */
+export interface DesktopTelegramSnapshot {
+  telegramBot: boolean;
+  tokenHash: string;
+}
+
 const ENV_FILE = ".env";
+const STARTUP_SNAPSHOT_ENV = "HABIT_DESKTOP_STARTUP_TELEGRAM";
+
+/** Stable one-way fingerprint used to compare tokens without storing them. */
+export function hashTelegramToken(token: string | null): string {
+  if (!token) return "";
+  return createHash("sha256").update(token).digest("hex");
+}
 
 /** Absolute data root, or null when this process is not desktop-managed. */
 function dataRoot(): string | null {
@@ -108,6 +127,13 @@ export function updateDesktopConfig(patch: DesktopConfigPatch): DesktopConfig {
   const next: DesktopConfig = readDesktopConfig();
   if (patch.telegramBot !== undefined) next.telegramBot = patch.telegramBot;
   if (patch.autostart !== undefined) next.autostart = patch.autostart;
+  if (patch.telegramBotToken !== undefined) {
+    next.telegramBotToken = patch.telegramBotToken;
+  }
+  if (patch.telegramBotId !== undefined) next.telegramBotId = patch.telegramBotId;
+  if (patch.telegramBotUsername !== undefined) {
+    next.telegramBotUsername = patch.telegramBotUsername;
+  }
 
   const file = desktopConfigFile();
   if (file) writeAtomically(file, next);
@@ -125,16 +151,19 @@ export function readDesktopPublicSettings(): {
 }
 
 /**
- * Reads the bot token from `config.json`, then from `<dataDir>/.env`.
- * Only the server-side caller ever sees this value.
+ * Reads the bot token from `config.json`, then from `<dataDir>/.env`, and
+ * tells which source supplied it. Only server-side callers ever see it.
  */
-export function readDesktopTelegramToken(): string | null {
+export function readDesktopTelegramTokenWithSource(): {
+  token: string;
+  source: "config" | "env";
+} | null {
   if (!isDesktopManaged()) return null;
 
   const config = readDesktopConfig();
   if (typeof config.telegramBotToken === "string") {
     const fromConfig = config.telegramBotToken.trim();
-    if (fromConfig !== "") return fromConfig;
+    if (fromConfig !== "") return { token: fromConfig, source: "config" };
   }
 
   const dir = dataRoot();
@@ -143,11 +172,103 @@ export function readDesktopTelegramToken(): string | null {
     const env = parseEnv(readFileSync(join(dir, ENV_FILE), "utf8"));
     const fromEnv = env.TELEGRAM_BOT_TOKEN;
     return typeof fromEnv === "string" && fromEnv.trim() !== ""
-      ? fromEnv.trim()
+      ? { token: fromEnv.trim(), source: "env" }
       : null;
   } catch {
     return null;
   }
+}
+
+/** Reads the bot token from `config.json`, then from `<dataDir>/.env`. */
+export function readDesktopTelegramToken(): string | null {
+  return readDesktopTelegramTokenWithSource()?.token ?? null;
+}
+
+/**
+ * Removes only the `TELEGRAM_BOT_TOKEN` line from `<dataDir>/.env`, keeping
+ * every other line and key intact. No-op when the file or line is missing.
+ */
+export function removeLegacyTelegramToken(): void {
+  const dir = dataRoot();
+  if (!dir) return;
+  const file = join(dir, ENV_FILE);
+  let content: string;
+  try {
+    content = readFileSync(file, "utf8");
+  } catch {
+    return;
+  }
+
+  const parts = content.split(/(\r?\n)/);
+  let changed = false;
+  const kept: string[] = [];
+  for (let index = 0; index < parts.length; index += 2) {
+    const line = parts[index] ?? "";
+    const separator = parts[index + 1] ?? "";
+    if (/^\s*(?:export\s+)?TELEGRAM_BOT_TOKEN\s*=/.test(line)) {
+      changed = true;
+      continue;
+    }
+    kept.push(line, separator);
+  }
+  if (!changed) return;
+  const temp = `${file}.${process.pid}.${randomUUID()}.tmp`;
+  try {
+    const mode = statSync(file).mode & 0o777;
+    writeFileSync(temp, kept.join(""), { encoding: "utf8", mode });
+    renameSync(temp, file);
+  } catch (error) {
+    rmSync(temp, { force: true });
+    throw error;
+  }
+}
+
+/** Snapshot cache for processes without a supervisor-provided snapshot. */
+const snapshotStore = globalThis as {
+  __habitStartupSnapshots?: Map<string, DesktopTelegramSnapshot>;
+};
+const fallbackSnapshots =
+  snapshotStore.__habitStartupSnapshots ??
+  (snapshotStore.__habitStartupSnapshots = new Map<
+    string,
+    DesktopTelegramSnapshot
+  >());
+
+/**
+ * The bot configuration captured when the desktop process started. The
+ * supervisor passes it (fingerprinted, no raw token) in the child env; when
+ * absent, the first observation is kept for the lifetime of this process.
+ */
+export function readDesktopTelegramSnapshot(): DesktopTelegramSnapshot | null {
+  if (!isDesktopManaged()) return null;
+
+  const fromEnv = process.env[STARTUP_SNAPSHOT_ENV];
+  if (fromEnv) {
+    try {
+      const parsed = JSON.parse(fromEnv) as Partial<DesktopTelegramSnapshot>;
+      if (
+        typeof parsed.telegramBot === "boolean" &&
+        typeof parsed.tokenHash === "string"
+      ) {
+        return { telegramBot: parsed.telegramBot, tokenHash: parsed.tokenHash };
+      }
+    } catch {
+      /* fall back to the in-process snapshot */
+    }
+  }
+
+  const key = dataRoot();
+  if (!key) return null;
+  const existing = fallbackSnapshots.get(key);
+  if (existing) return existing;
+
+  const config = readDesktopConfig();
+  const snapshot: DesktopTelegramSnapshot = {
+    telegramBot: config.telegramBot === true,
+    tokenHash: hashTelegramToken(readDesktopTelegramToken()),
+  };
+  fallbackSnapshots.set(key, snapshot);
+  return snapshot;
 }
 
 /** Token for the settings actions: config/.env on desktop, env elsewhere. */

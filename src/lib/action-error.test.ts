@@ -21,4 +21,13 @@ describe("actionErrorKind — Telegram chat binding", () => {
       "invalidChatId"
     );
   });
+
+  it("distinguishes a rejected token from unreachable Telegram", () => {
+    expect(actionErrorKind("Telegram rejected the bot token")).toBe(
+      "botTokenRejected"
+    );
+    expect(
+      actionErrorKind("Could not reach Telegram to validate the bot token")
+    ).toBe("botTokenUnreachable");
+  });
 });

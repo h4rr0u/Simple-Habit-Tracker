@@ -10,7 +10,10 @@ import {
   isDesktopManaged,
   readDesktopConfig,
   readDesktopPublicSettings,
+  readDesktopTelegramSnapshot,
   readDesktopTelegramToken,
+  readDesktopTelegramTokenWithSource,
+  removeLegacyTelegramToken,
   resolveTelegramBotToken,
   updateDesktopConfig,
 } from "./desktop-config";
@@ -25,6 +28,7 @@ const saved = {
   desktop: process.env.HABIT_DESKTOP,
   dataDir: process.env.HABIT_DATA_DIR,
   token: process.env.TELEGRAM_BOT_TOKEN,
+  startup: process.env.HABIT_DESKTOP_STARTUP_TELEGRAM,
 };
 
 let dir: string;
@@ -40,6 +44,7 @@ beforeEach(() => {
   delete process.env.HABIT_DESKTOP;
   delete process.env.HABIT_DATA_DIR;
   delete process.env.TELEGRAM_BOT_TOKEN;
+  delete process.env.HABIT_DESKTOP_STARTUP_TELEGRAM;
 });
 
 afterEach(() => {
@@ -48,6 +53,7 @@ afterEach(() => {
     ["HABIT_DESKTOP", saved.desktop],
     ["HABIT_DATA_DIR", saved.dataDir],
     ["TELEGRAM_BOT_TOKEN", saved.token],
+    ["HABIT_DESKTOP_STARTUP_TELEGRAM", saved.startup],
   ] as const) {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
@@ -140,5 +146,89 @@ describe("desktop config", () => {
     enterDesktop();
     writeFileSync(join(dir, "config.json"), "{ not json");
     expect(readDesktopConfig()).toMatchObject(DESKTOP_CONFIG_DEFAULTS);
+  });
+});
+
+describe("legacy env token cleanup", () => {
+  it("removes only the TELEGRAM_BOT_TOKEN line and preserves the rest", () => {
+    enterDesktop();
+    const envFile = join(dir, ".env");
+    writeFileSync(
+      envFile,
+      "# comment\nOTHER=1\nTELEGRAM_BOT_TOKEN=123:secret\nKEEP=two\n",
+    );
+
+    removeLegacyTelegramToken();
+
+    expect(readFileSync(envFile, "utf8")).toBe(
+      "# comment\nOTHER=1\nKEEP=two\n",
+    );
+  });
+
+  it("is a no-op when the env file or line is missing", () => {
+    enterDesktop();
+    const envFile = join(dir, ".env");
+    expect(() => removeLegacyTelegramToken()).not.toThrow();
+
+    writeFileSync(envFile, "OTHER=1\n");
+    removeLegacyTelegramToken();
+    expect(readFileSync(envFile, "utf8")).toBe("OTHER=1\n");
+  });
+
+  it("reports whether the saved token came from config or the legacy env file", () => {
+    enterDesktop();
+    writeFileSync(join(dir, ".env"), "TELEGRAM_BOT_TOKEN=env-token\n");
+    expect(readDesktopTelegramTokenWithSource()).toEqual({
+      token: "env-token",
+      source: "env",
+    });
+
+    writeFileSync(
+      join(dir, "config.json"),
+      JSON.stringify({ telegramBotToken: "config-token" }),
+    );
+    expect(readDesktopTelegramTokenWithSource()).toEqual({
+      token: "config-token",
+      source: "config",
+    });
+  });
+});
+
+describe("startup snapshot", () => {
+  it("records the startup config and token fingerprint without the raw token", () => {
+    enterDesktop();
+    writeFileSync(
+      join(dir, "config.json"),
+      JSON.stringify({
+        telegramBot: false,
+        telegramBotToken: "123:secret-token",
+      }),
+    );
+
+    const snapshot = readDesktopTelegramSnapshot();
+
+    expect(snapshot?.telegramBot).toBe(false);
+    expect(snapshot?.tokenHash).toMatch(/^[a-f0-9]{64}$/);
+    expect(JSON.stringify(snapshot)).not.toContain("secret-token");
+  });
+
+  it("uses the snapshot passed by the supervisor and ignores later config edits", () => {
+    enterDesktop();
+    process.env.HABIT_DESKTOP_STARTUP_TELEGRAM = JSON.stringify({
+      telegramBot: false,
+      tokenHash: "abc",
+    });
+    try {
+      writeFileSync(
+        join(dir, "config.json"),
+        JSON.stringify({ telegramBot: true, telegramBotToken: "changed" }),
+      );
+      expect(readDesktopTelegramSnapshot()).toEqual({
+        telegramBot: false,
+        tokenHash: "abc",
+      });
+    } finally {
+      delete process.env.HABIT_DESKTOP_STARTUP_TELEGRAM;
+    }
   });
 });

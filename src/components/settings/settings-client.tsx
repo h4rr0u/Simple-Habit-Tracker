@@ -1,14 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { Bot, Heart, Send, Trash2 } from "lucide-react";
+import { Bot, Eye, EyeOff, Heart, Send, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import {
   createReminderAction,
   deleteReminderAction,
+  enableTelegramBotAction,
   saveChatIdAction,
-  setTelegramBotAction,
+  saveTelegramTokenAction,
   toggleReminderAction,
 } from "@/actions/settings";
 import { AppearanceCard } from "@/components/settings/appearance-card";
@@ -39,6 +40,7 @@ import { Switch } from "@/components/ui/switch";
 import { translateActionError } from "@/lib/action-error";
 import { restartDesktop } from "@/lib/desktop-bridge";
 import { dowLabel } from "@/lib/habit-ui";
+import type { TelegramConnectionStatus } from "@/lib/telegram-connection";
 import { cn } from "@/lib/utils";
 
 /**
@@ -75,10 +77,12 @@ interface SettingsClientProps {
   /** Support link from DONATION_URL; the card is hidden when null. */
   donationUrl: string | null;
   /**
-   * Desktop bot state from config.json, or null in a plain browser. Only this
-   * boolean crosses the server boundary — never the bot token.
+   * Desktop bot enabled state from config.json, or null in a plain browser.
+   * Only this boolean crosses the server boundary — never the bot token.
    */
   desktopTelegramBot: boolean | null;
+  /** Derived desktop connection state, or null in a plain browser. */
+  desktopConnection: TelegramConnectionStatus | null;
   /** config.json autostart value, or null outside the desktop app. */
   desktopAutostart: boolean | null;
 }
@@ -89,6 +93,7 @@ export function SettingsClient({
   reminders,
   donationUrl,
   desktopTelegramBot,
+  desktopConnection,
   desktopAutostart,
 }: SettingsClientProps) {
   const { t } = useLanguage();
@@ -104,7 +109,7 @@ export function SettingsClient({
       <AppearanceCard />
       <DataCard />
       <SystemCard desktopAutostart={desktopAutostart} />
-      <TelegramCard chatId={chatId} desktopBotEnabled={desktopTelegramBot} />
+      <TelegramCard chatId={chatId} desktopConnection={desktopConnection} />
       <RemindersCard
         habits={habits}
         reminders={reminders}
@@ -145,18 +150,19 @@ function SupportCard({ donationUrl }: { donationUrl: string }) {
 
 function TelegramCard({
   chatId,
-  desktopBotEnabled,
+  desktopConnection,
 }: {
   chatId: number | null;
-  desktopBotEnabled: boolean | null;
+  desktopConnection: TelegramConnectionStatus | null;
 }) {
   const { t } = useLanguage();
   const [value, setValue] = useState(chatId != null ? String(chatId) : "");
   const [pending, setPending] = useState(false);
-  const [botEnabled, setBotEnabled] = useState(desktopBotEnabled === true);
-  const [botPending, setBotPending] = useState(false);
-  /** True once the bot switch was saved; the change needs a restart. */
-  const [restartNeeded, setRestartNeeded] = useState(false);
+  const [connection, setConnection] = useState(desktopConnection);
+  const [token, setToken] = useState("");
+  const [showToken, setShowToken] = useState(false);
+  const [tokenPending, setTokenPending] = useState(false);
+  const [enablePending, setEnablePending] = useState(false);
 
   const save = async () => {
     setPending(true);
@@ -174,25 +180,39 @@ function TelegramCard({
     }
   };
 
-  const toggleBot = async (next: boolean) => {
-    setBotPending(true);
+  const saveToken = async () => {
+    setTokenPending(true);
     try {
-      const result = await setTelegramBotAction({ enabled: next });
+      const result = await saveTelegramTokenAction({ token });
       if (result.ok) {
-        setBotEnabled(result.data.telegramBot);
-        setRestartNeeded(true);
-        toast.success(
-          result.data.telegramBot
-            ? t("settings.telegram.botEnabledToast")
-            : t("settings.telegram.botDisabledToast"),
-        );
+        setConnection(result.data);
+        setToken("");
+        setShowToken(false);
+        toast.success(t("settings.telegram.tokenSavedToast"));
       } else {
         toast.error(translateActionError(t, result.error));
       }
     } catch {
-      toast.error(t("settings.telegram.botToggleFailed"));
+      toast.error(t("settings.telegram.tokenSaveFailed"));
     } finally {
-      setBotPending(false);
+      setTokenPending(false);
+    }
+  };
+
+  const enableBot = async () => {
+    setEnablePending(true);
+    try {
+      const result = await enableTelegramBotAction({});
+      if (result.ok) {
+        setConnection(result.data);
+        toast.success(t("settings.telegram.botEnabledToast"));
+      } else {
+        toast.error(translateActionError(t, result.error));
+      }
+    } catch {
+      toast.error(t("settings.telegram.enableFailed"));
+    } finally {
+      setEnablePending(false);
     }
   };
 
@@ -200,6 +220,19 @@ function TelegramCard({
     const ok = await restartDesktop();
     if (!ok) toast.error(t("settings.telegram.restartFailed"));
   };
+
+  const showIdentity =
+    connection?.botUsername != null ? (
+      <div className="flex items-center gap-2 text-sm">
+        <span className="font-medium">@{connection.botUsername}</span>
+        <code
+          className="rounded bg-muted px-1.5 py-0.5 text-xs"
+          aria-label={t("settings.telegram.tokenLabel")}
+        >
+          ••••••••
+        </code>
+      </div>
+    ) : null;
 
   return (
     <Card>
@@ -211,102 +244,191 @@ function TelegramCard({
         <CardDescription>{t("settings.telegram.description")}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        {desktopBotEnabled === null ? null : (
-          <div className="space-y-2 rounded-lg border p-3">
-            <div className="flex items-center justify-between gap-4">
-              <div className="space-y-0.5">
-                <p className="text-sm font-medium">
-                  {t("settings.telegram.botLabel")}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {t("settings.telegram.botHint")}
-                </p>
-              </div>
-              <Switch
-                checked={botEnabled}
-                disabled={botPending}
-                onCheckedChange={toggleBot}
-              />
+        {connection === null ? (
+          <>
+            <div className="flex items-center gap-2 text-sm">
+              {chatId != null ? (
+                <>
+                  <Badge>{t("settings.telegram.connected")}</Badge>
+                  <span className="text-muted-foreground">
+                    {t("settings.telegram.chatId", { id: chatId })}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <Badge variant="outline">{t("settings.telegram.notConnected")}</Badge>
+                </>
+              )}
             </div>
-            {restartNeeded ? (
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="text-xs text-muted-foreground">
-                  {t("settings.telegram.restartHint")}
-                </p>
-                <Button variant="outline" size="sm" onClick={restart}>
-                  {t("settings.telegram.restart")}
+
+            <div className="space-y-2">
+              <p className="text-sm font-medium">{t("settings.telegram.instructions")}</p>
+              <ol className="list-decimal space-y-1 rounded-lg border bg-muted/30 p-3 pl-7 text-sm text-muted-foreground">
+                <li>
+                  {t("settings.telegram.stepCreateBefore")}
+                  <code className="rounded bg-muted px-1 py-0.5 text-xs">@BotFather</code>
+                  {t("settings.telegram.stepCreateAfter")}
+                </li>
+                <li>
+                  {t("settings.telegram.stepTokenBefore")}
+                  <code className="rounded bg-muted px-1 py-0.5 text-xs">.env</code>
+                  {t("settings.telegram.stepTokenMid")}
+                  <code className="rounded bg-muted px-1 py-0.5 text-xs">
+                    TELEGRAM_BOT_TOKEN=…
+                  </code>
+                  {t("settings.telegram.stepTokenAfter")}
+                </li>
+                <li>
+                  {t("settings.telegram.stepRunBefore")}
+                  <code className="rounded bg-muted px-1 py-0.5 text-xs">npm run bot:dev</code>
+                  {t("settings.telegram.stepRunAfter")}
+                </li>
+                <li>
+                  {t("settings.telegram.stepStartBefore")}
+                  <code className="rounded bg-muted px-1 py-0.5 text-xs">/start</code>
+                  {t("settings.telegram.stepStartAfter")}
+                </li>
+              </ol>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="chat-id">{t("settings.telegram.chatIdLabel")}</Label>
+              <div className="flex max-w-sm items-center gap-2">
+                <Input
+                  id="chat-id"
+                  placeholder={t("settings.telegram.chatIdPlaceholder")}
+                  value={value}
+                  onChange={(e) => setValue(e.target.value)}
+                />
+                <Button onClick={save} disabled={pending || value.trim() === ""}>
+                  <Send data-icon="inline-start" />
+                  {t("common.save")}
                 </Button>
               </div>
-            ) : null}
-            <p className="text-xs text-muted-foreground">
-              {t("settings.telegram.desktopTokenHint")}
-            </p>
-          </div>
-        )}
+              <p className="text-xs text-muted-foreground">
+                {t("settings.telegram.chatIdHint")}
+              </p>
+            </div>
+          </>
+        ) : null}
 
-        <div className="flex items-center gap-2 text-sm">
-          {chatId != null ? (
-            <>
-              <Badge>{t("settings.telegram.connected")}</Badge>
-              <span className="text-muted-foreground">
-                {t("settings.telegram.chatId", { id: chatId })}
-              </span>
-            </>
-          ) : (
-            <>
+        {connection?.state === "noToken" ? (
+          <>
+            <div className="space-y-2">
+              <p className="text-sm font-medium">{t("settings.telegram.instructions")}</p>
+              <ol className="list-decimal space-y-1 rounded-lg border bg-muted/30 p-3 pl-7 text-sm text-muted-foreground">
+                <li>
+                  {t("settings.telegram.stepCreateBefore")}
+                  <a
+                    href="https://t.me/BotFather"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-medium text-primary-text underline underline-offset-4"
+                  >
+                    {t("settings.telegram.botFatherLink")}
+                  </a>
+                  {t("settings.telegram.stepCreateAfter")}
+                </li>
+                <li>{t("settings.telegram.desktopStepSave")}</li>
+                <li>{t("settings.telegram.desktopStepRestart")}</li>
+              </ol>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="telegram-bot-token">
+                {t("settings.telegram.tokenLabel")}
+              </Label>
+              <div className="flex max-w-md items-center gap-2">
+                <div className="relative flex-1">
+                  <Input
+                    id="telegram-bot-token"
+                    type={showToken ? "text" : "password"}
+                    placeholder={t("settings.telegram.tokenPlaceholder")}
+                    value={token}
+                    onChange={(e) => setToken(e.target.value)}
+                    className="pr-10"
+                    autoComplete="off"
+                    spellCheck={false}
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="absolute right-1 top-1/2 size-7 -translate-y-1/2"
+                    onClick={() => setShowToken((shown) => !shown)}
+                    aria-label={t(
+                      showToken
+                        ? "settings.telegram.hideToken"
+                        : "settings.telegram.showToken",
+                    )}
+                    aria-pressed={showToken}
+                  >
+                    {showToken ? (
+                      <EyeOff className="size-4" />
+                    ) : (
+                      <Eye className="size-4" />
+                    )}
+                  </Button>
+                </div>
+                <Button
+                  onClick={saveToken}
+                  disabled={tokenPending || token.trim() === ""}
+                >
+                  <Send data-icon="inline-start" />
+                  {t("common.save")}
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {t("settings.telegram.tokenHint")}
+              </p>
+            </div>
+          </>
+        ) : null}
+
+        {connection?.state === "savedTokenDisabled" ? (
+          <div className="space-y-3">
+            <div className="flex items-center gap-2 text-sm">
               <Badge variant="outline">{t("settings.telegram.notConnected")}</Badge>
-            </>
-          )}
-        </div>
-
-        <div className="space-y-2">
-          <p className="text-sm font-medium">{t("settings.telegram.instructions")}</p>
-          <ol className="list-decimal space-y-1 rounded-lg border bg-muted/30 p-3 pl-7 text-sm text-muted-foreground">
-            <li>
-              {t("settings.telegram.stepCreateBefore")}
-              <code className="rounded bg-muted px-1 py-0.5 text-xs">@BotFather</code>
-              {t("settings.telegram.stepCreateAfter")}
-            </li>
-            <li>
-              {t("settings.telegram.stepTokenBefore")}
-              <code className="rounded bg-muted px-1 py-0.5 text-xs">.env</code>
-              {t("settings.telegram.stepTokenMid")}
-              <code className="rounded bg-muted px-1 py-0.5 text-xs">
-                TELEGRAM_BOT_TOKEN=…
-              </code>
-              {t("settings.telegram.stepTokenAfter")}
-            </li>
-            <li>
-              {t("settings.telegram.stepRunBefore")}
-              <code className="rounded bg-muted px-1 py-0.5 text-xs">npm run bot:dev</code>
-              {t("settings.telegram.stepRunAfter")}
-            </li>
-            <li>
-              {t("settings.telegram.stepStartBefore")}
-              <code className="rounded bg-muted px-1 py-0.5 text-xs">/start</code>
-              {t("settings.telegram.stepStartAfter")}
-            </li>
-          </ol>
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="chat-id">{t("settings.telegram.chatIdLabel")}</Label>
-          <div className="flex max-w-sm items-center gap-2">
-            <Input
-              id="chat-id"
-              placeholder={t("settings.telegram.chatIdPlaceholder")}
-              value={value}
-              onChange={(e) => setValue(e.target.value)}
-            />
-            <Button onClick={save} disabled={pending || value.trim() === ""}>
-              <Send data-icon="inline-start" />
-              {t("common.save")}
+            </div>
+            <Button onClick={enableBot} disabled={enablePending}>
+              {t("settings.telegram.enableBot")}
             </Button>
           </div>
-          <p className="text-xs text-muted-foreground">
-            {t("settings.telegram.chatIdHint")}
-          </p>
-        </div>
+        ) : null}
+
+        {connection?.state === "pendingRestart" ? (
+          <div className="space-y-3">
+            <div className="flex items-center gap-2 text-sm">
+              <Badge variant="secondary">{t("settings.telegram.pendingRestart")}</Badge>
+            </div>
+            {showIdentity}
+            <div className="flex flex-wrap items-center gap-2">
+              <Button onClick={restart}>{t("settings.telegram.restart")}</Button>
+              <p className="text-xs text-muted-foreground">
+                {t("settings.telegram.restartHint")}
+              </p>
+            </div>
+          </div>
+        ) : null}
+
+        {connection?.state === "awaitingBinding" ||
+        connection?.state === "connected" ? (
+          <div className="space-y-3">
+            <div className="flex items-center gap-2 text-sm">
+              {connection.state === "connected" && connection.chatId != null ? (
+                <>
+                  <Badge>{t("settings.telegram.connected")}</Badge>
+                  <span className="text-muted-foreground">
+                    {t("settings.telegram.chatId", { id: connection.chatId })}
+                  </span>
+                </>
+              ) : (
+                <Badge variant="outline">{t("settings.telegram.notConnected")}</Badge>
+              )}
+            </div>
+            {showIdentity}
+          </div>
+        ) : null}
       </CardContent>
     </Card>
   );

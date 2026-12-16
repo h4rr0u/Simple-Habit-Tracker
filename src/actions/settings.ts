@@ -8,6 +8,7 @@ import {
   deleteReminder,
   getBotLanguage,
   getHabitById,
+  getTelegramChatId,
   setTelegramChatId,
   updateReminderEnabled,
 } from "@/db/queries";
@@ -19,9 +20,16 @@ import {
 } from "@/lib/action-result";
 import {
   isDesktopManaged,
+  readDesktopTelegramSnapshot,
+  readDesktopTelegramTokenWithSource,
+  removeLegacyTelegramToken,
   resolveTelegramBotToken,
   updateDesktopConfig,
 } from "@/lib/desktop-config";
+import {
+  readTelegramConnectionStatus,
+  type TelegramConnectionStatus,
+} from "@/lib/telegram-connection";
 
 /**
  * Server Actions for the /settings page: binding the Telegram chat and
@@ -37,6 +45,46 @@ const BOT_TOKEN_MISSING_ERROR = "TELEGRAM_BOT_TOKEN is not set in .env";
 
 /** Shown when a desktop-only setting is toggled from a plain browser. */
 const DESKTOP_ONLY_ERROR = "This setting is available in the desktop app only";
+
+/** Shown when Telegram answers getMe with an auth/not-found error. */
+const BOT_TOKEN_REJECTED_ERROR = "Telegram rejected the bot token";
+
+/** Shown when getMe fails before Telegram gives a verdict (network/timeout). */
+const BOT_TOKEN_UNREACHABLE_ERROR =
+  "Could not reach Telegram to validate the bot token";
+
+/** Validates a token directly with Telegram and returns its bot identity. */
+async function validateTelegramBotToken(
+  token: string
+): Promise<{ id: number; username: string }> {
+  const response = await fetch(`https://api.telegram.org/bot${token}/getMe`, {
+    signal: AbortSignal.timeout(10_000),
+  }).catch(() => null);
+
+  if (!response) throw new Error(BOT_TOKEN_UNREACHABLE_ERROR);
+
+  const payload = (await response.json().catch(() => null)) as {
+    ok?: boolean;
+    error_code?: number;
+    result?: { id?: unknown; username?: unknown };
+  } | null;
+
+  if (!response.ok || payload?.ok !== true) {
+    // Only a Telegram error payload with 401 proves the token was rejected;
+    // proxy/HTML errors and other statuses count as unreachable.
+    if (payload?.ok === false && payload.error_code === 401) {
+      throw new Error(BOT_TOKEN_REJECTED_ERROR);
+    }
+    throw new Error(BOT_TOKEN_UNREACHABLE_ERROR);
+  }
+
+  const id = payload.result?.id;
+  const username = payload.result?.username;
+  if (typeof id !== "number" || typeof username !== "string" || !username) {
+    throw new Error(BOT_TOKEN_UNREACHABLE_ERROR);
+  }
+  return { id, username };
+}
 
 /**
  * Sends a test message through the Telegram Bot API. Only after this succeeds
@@ -104,9 +152,11 @@ const toggleReminderSchema = reminderIdSchema.extend({
   enabled: z.boolean(),
 });
 
-const telegramBotSchema = z.object({
-  enabled: z.boolean(),
+const saveTelegramTokenSchema = z.object({
+  token: z.string().trim().min(1, "Invalid input"),
 });
+
+const enableTelegramBotSchema = z.object({});
 
 const desktopAutostartSchema = z.object({
   enabled: z.boolean(),
@@ -202,15 +252,14 @@ export async function toggleReminderAction(
 }
 
 /**
- * Turns the packaged desktop bot (and its reminder scheduler) on or off by
- * writing `config.json`. The change needs an app restart to take effect.
- * Browser deployments have no config file, so they are rejected instead of
- * pretending success. The token never leaves the server.
+ * Validates a manually entered bot token with Telegram, saves it to the
+ * desktop `config.json`, enables the bot and removes any legacy token line
+ * from `.env`. Nothing is written when validation fails.
  */
-export async function setTelegramBotAction(
-  input: z.input<typeof telegramBotSchema>
-): Promise<ActionResult<{ telegramBot: boolean }>> {
-  const parsed = telegramBotSchema.safeParse(input);
+export async function saveTelegramTokenAction(
+  input: z.input<typeof saveTelegramTokenSchema>
+): Promise<ActionResult<TelegramConnectionStatus>> {
+  const parsed = saveTelegramTokenSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: firstIssueMessage(parsed.error) };
   }
@@ -219,9 +268,62 @@ export async function setTelegramBotAction(
   }
 
   try {
-    const config = updateDesktopConfig({ telegramBot: parsed.data.enabled });
+    const token = parsed.data.token;
+    const bot = await validateTelegramBotToken(token);
+    const chatId = (await getTelegramChatId()) ?? null;
+    // Capture the startup snapshot before mutating so a later page reload
+    // still reports pending restart until the app actually restarts.
+    readDesktopTelegramSnapshot();
+    updateDesktopConfig({
+      telegramBotToken: token,
+      telegramBotId: bot.id,
+      telegramBotUsername: bot.username,
+      telegramBot: true,
+    });
+    removeLegacyTelegramToken();
+    const status = readTelegramConnectionStatus(chatId);
+    if (!status) return { ok: false, error: DESKTOP_ONLY_ERROR };
     revalidatePath("/settings");
-    return { ok: true, data: { telegramBot: config.telegramBot } };
+    return { ok: true, data: status };
+  } catch (error) {
+    return { ok: false, error: toErrorMessage(error) };
+  }
+}
+
+/**
+ * Re-validates the saved token (including a legacy `.env` token), stores it
+ * in `config.json`, enables the bot and removes the legacy env line.
+ */
+export async function enableTelegramBotAction(
+  input: z.input<typeof enableTelegramBotSchema>
+): Promise<ActionResult<TelegramConnectionStatus>> {
+  const parsed = enableTelegramBotSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: firstIssueMessage(parsed.error) };
+  }
+  if (!isDesktopManaged()) {
+    return { ok: false, error: DESKTOP_ONLY_ERROR };
+  }
+
+  try {
+    const saved = readDesktopTelegramTokenWithSource();
+    if (!saved) {
+      return { ok: false, error: BOT_TOKEN_MISSING_ERROR };
+    }
+    const bot = await validateTelegramBotToken(saved.token);
+    const chatId = (await getTelegramChatId()) ?? null;
+    readDesktopTelegramSnapshot();
+    updateDesktopConfig({
+      telegramBotToken: saved.token,
+      telegramBotId: bot.id,
+      telegramBotUsername: bot.username,
+      telegramBot: true,
+    });
+    removeLegacyTelegramToken();
+    const status = readTelegramConnectionStatus(chatId);
+    if (!status) return { ok: false, error: DESKTOP_ONLY_ERROR };
+    revalidatePath("/settings");
+    return { ok: true, data: status };
   } catch (error) {
     return { ok: false, error: toErrorMessage(error) };
   }

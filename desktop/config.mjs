@@ -22,7 +22,7 @@
  * lazily from the packaged app so the online backup uses the shipped addon.
  */
 
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   constants as fsConstants,
   copyFileSync,
@@ -136,6 +136,14 @@ export function readEnvFile(layout) {
   }
 }
 
+/** Token from config.json when non-empty, otherwise from the data-root `.env`. */
+function resolveSavedTelegramToken(layout, config) {
+  const configToken =
+    typeof config.telegramBotToken === "string" ? config.telegramBotToken.trim() : "";
+  if (configToken !== "") return configToken;
+  return String(readEnvFile(layout).TELEGRAM_BOT_TOKEN ?? "").trim();
+}
+
 /**
  * Resolves Telegram activation.
  *
@@ -145,12 +153,24 @@ export function readEnvFile(layout) {
  */
 export function readTelegramSettings(layout) {
   const config = readConfig(layout);
-  const token = String(
-    config.telegramBotToken ?? readEnvFile(layout).TELEGRAM_BOT_TOKEN ?? "",
-  ).trim();
+  const token = resolveSavedTelegramToken(layout, config);
   return {
     enabled: config.telegramBot === true && token !== "",
     token: config.telegramBot === true ? token : "",
+  };
+}
+
+/**
+ * Non-secret snapshot of the saved Telegram config taken at app startup. The
+ * web child compares it with the current config to detect pending restarts;
+ * only a one-way hash of the token leaves the supervisor.
+ */
+export function readTelegramSnapshot(layout) {
+  const config = readConfig(layout);
+  const token = resolveSavedTelegramToken(layout, config);
+  return {
+    telegramBot: config.telegramBot === true,
+    tokenHash: token ? createHash("sha256").update(token).digest("hex") : "",
   };
 }
 
@@ -176,6 +196,7 @@ export function buildChildEnv(layout, { kind, telegram, baseEnv = process.env })
   if (kind === "web") {
     env.HOSTNAME = layout.hostname;
     env.HABIT_DESKTOP_STARTUP_TOKEN = layout.startupToken;
+    env.HABIT_DESKTOP_STARTUP_TELEGRAM = JSON.stringify(readTelegramSnapshot(layout));
     // The settings page still uses its existing chat-binding action, so the web
     // process only sees the token when the bot is actually enabled.
     if (telegram.enabled) env.TELEGRAM_BOT_TOKEN = telegram.token;

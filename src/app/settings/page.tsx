@@ -4,6 +4,7 @@ import {
   listReminders,
 } from "@/db/queries";
 import { readDesktopPublicSettings } from "@/lib/desktop-config";
+import { readTelegramConnectionStatus } from "@/lib/telegram-connection";
 import { SettingsClient, type ReminderRow } from "@/components/settings/settings-client";
 
 /**
@@ -23,10 +24,13 @@ export default async function SettingsPage() {
   // down as a prop, so the card simply disappears when the variable is unset.
   const donationUrl = process.env.DONATION_URL?.trim() || null;
 
-  // Desktop-only bot switch. Only the boolean state leaves the server; the
-  // token stays in config.json. Browser deployments get null and keep the
-  // .env / npm run bot:dev instructions instead.
+  // Desktop-only bot state. Only the derived connection state leaves the
+  // server; the token stays in config.json. Browser deployments get null and
+  // keep the .env / npm run bot:dev instructions instead.
   const desktop = readDesktopPublicSettings();
+  const desktopConnection = desktop
+    ? readTelegramConnectionStatus(chatId ?? null)
+    : null;
 
   const habitNames = new Map(habits.map((habit) => [habit.id, habit.name]));
   // Reminders of archived/deleted habits are hidden: the archive action keeps
@@ -53,6 +57,7 @@ export default async function SettingsPage() {
       reminders={rows}
       donationUrl={donationUrl}
       desktopTelegramBot={desktop ? desktop.telegramBot : null}
+      desktopConnection={desktopConnection}
       desktopAutostart={desktop ? desktop.autostart : null}
     />
   );

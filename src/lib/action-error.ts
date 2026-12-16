@@ -25,6 +25,8 @@ export type ActionErrorKind =
   | "invalidChatId"
   | "chatUnreachable"
   | "botTokenMissing"
+  | "botTokenRejected"
+  | "botTokenUnreachable"
   | "autostartReadFailed"
   | "autostartUpdateFailed"
   | "pickDay"
@@ -53,6 +55,10 @@ export function actionErrorKind(message: string): ActionErrorKind {
   if (value === "Бот не может написать в этот чат") return "chatUnreachable";
   if (value === "TELEGRAM_BOT_TOKEN is not set in .env") return "botTokenMissing";
   if (value === "TELEGRAM_BOT_TOKEN не задан в .env") return "botTokenMissing";
+  if (value === "Telegram rejected the bot token") return "botTokenRejected";
+  if (value === "Could not reach Telegram to validate the bot token") {
+    return "botTokenUnreachable";
+  }
   if (value === "Could not read auto-start settings") return "autostartReadFailed";
   if (value === "Could not update auto-start settings") return "autostartUpdateFailed";
   if (value === "Pick at least one day") return "pickDay";
@@ -76,6 +82,8 @@ const ERROR_KEYS: Record<ActionErrorKind, TranslationKey> = {
   invalidChatId: "errors.invalidChatId",
   chatUnreachable: "errors.chatUnreachable",
   botTokenMissing: "errors.botTokenMissing",
+  botTokenRejected: "errors.botTokenRejected",
+  botTokenUnreachable: "errors.botTokenUnreachable",
   autostartReadFailed: "errors.autostartReadFailed",
   autostartUpdateFailed: "errors.autostartUpdateFailed",
   pickDay: "errors.pickDay",
