@@ -108,7 +108,7 @@ After `npm run desktop:build` / `npm run desktop:build:fast`:
 - `dist/` — portable distribution: `Habit Tracker.exe` plus `resources/`
   (`server.mjs`, `config.mjs`, `bot-status.mjs`, `app/`, `drizzle/`, `Node-LICENSE.txt`).
 - `installer/` — the single `*_x64-setup.exe` copied from the NSIS bundle, plus
-  (release builds only) `*_x64-setup.nsis.zip`, its `.sig` and `latest.json`.
+  (release builds only) its `.sig` and `latest.json`.
 
 ## In-app updates
 
@@ -120,17 +120,18 @@ key live in `plugins.updater` in `src-tauri/tauri.conf.json`; the pubkey there i
 an empty placeholder and `scripts/build-desktop.mjs` injects the real one from
 `TAURI_UPDATER_PUBKEY`.
 
-`bundle.createUpdaterArtifact` is enabled in the generated build config, so a
+`bundle.createUpdaterArtifacts` is enabled in the generated build config, so a
 build with `TAURI_SIGNING_PRIVATE_KEY` set produces the signed NSIS updater
-artifact. The script then stages the zip, the `.sig` and a generated
-`latest.json` (`version` from `tauri.conf.json`, one `windows-x86_64` entry) into
-`installer/`. Without the key the step logs a skip and no feed is written.
+artifact (`*-setup.exe` + `.sig`). The script then stages the signed `.exe`, its
+`.sig` and a generated `latest.json` (`version` from `tauri.conf.json`, one
+`windows-x86_64` entry) into `installer/`. Without the key the step logs a skip
+and no feed is written.
 
 Key generation, env var names, the exact upload set and the manual old-version →
 new-version verification steps are in `docs/release.md` ("Desktop updater
-signing"). The asset named inside `latest.json` is the `.nsis.zip`, not the
-`.exe`: the updater downloads and extracts the zip. The `latest.json` builder is
-mirrored by the pure functions in `src/lib/update-feed.ts`.
+signing"). The asset named inside `latest.json` is the signed `.exe` itself:
+the updater downloads and verifies the installer directly. The `latest.json`
+builder is mirrored by the pure functions in `src/lib/update-feed.ts`.
 
 ## Installed layout
 
