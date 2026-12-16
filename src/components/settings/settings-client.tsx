@@ -40,6 +40,7 @@ import { Switch } from "@/components/ui/switch";
 import { translateActionError } from "@/lib/action-error";
 import { restartDesktop } from "@/lib/desktop-bridge";
 import { dowLabel } from "@/lib/habit-ui";
+import { telegramBotUrl } from "@/lib/telegram-bot-url";
 import type { TelegramConnectionStatus } from "@/lib/telegram-connection";
 import { cn } from "@/lib/utils";
 
@@ -170,6 +171,18 @@ function TelegramCard({
       const result = await saveChatIdAction({ chatId: value });
       if (result.ok) {
         toast.success(t("settings.telegram.chatLinked"));
+        if (connection !== null) {
+          setValue(String(result.data));
+          setConnection((prev) => {
+            if (!prev) return prev;
+            return {
+              ...prev,
+              chatId: result.data,
+              state:
+                prev.state === "awaitingBinding" ? "connected" : prev.state,
+            };
+          });
+        }
       } else {
         toast.error(translateActionError(t, result.error));
       }
@@ -221,10 +234,25 @@ function TelegramCard({
     if (!ok) toast.error(t("settings.telegram.restartFailed"));
   };
 
-  const showIdentity =
-    connection?.botUsername != null ? (
+  const renderIdentity = ({ asLink }: { asLink: boolean }) => {
+    const username = connection?.botUsername ?? null;
+    const url = asLink ? telegramBotUrl(username) : null;
+    return (
       <div className="flex items-center gap-2 text-sm">
-        <span className="font-medium">@{connection.botUsername}</span>
+        {username != null ? (
+          url ? (
+            <a
+              href={url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-primary-text underline underline-offset-4"
+            >
+              @{username}
+            </a>
+          ) : (
+            <span className="font-medium">@{username}</span>
+          )
+        ) : null}
         <code
           className="rounded bg-muted px-1.5 py-0.5 text-xs"
           aria-label={t("settings.telegram.tokenLabel")}
@@ -232,7 +260,26 @@ function TelegramCard({
           ••••••••
         </code>
       </div>
-    ) : null;
+    );
+  };
+
+  const chatIdField = (
+    <ChatIdField
+      value={value}
+      onChange={setValue}
+      onSave={save}
+      pending={pending}
+    />
+  );
+
+  const manualChatId = (
+    <details className="rounded-lg border bg-muted/30">
+      <summary className="cursor-pointer px-3 py-2 text-sm font-medium">
+        {t("settings.telegram.details")}
+      </summary>
+      <div className="border-t p-3">{chatIdField}</div>
+    </details>
+  );
 
   return (
     <Card>
@@ -291,24 +338,7 @@ function TelegramCard({
               </ol>
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="chat-id">{t("settings.telegram.chatIdLabel")}</Label>
-              <div className="flex max-w-sm items-center gap-2">
-                <Input
-                  id="chat-id"
-                  placeholder={t("settings.telegram.chatIdPlaceholder")}
-                  value={value}
-                  onChange={(e) => setValue(e.target.value)}
-                />
-                <Button onClick={save} disabled={pending || value.trim() === ""}>
-                  <Send data-icon="inline-start" />
-                  {t("common.save")}
-                </Button>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                {t("settings.telegram.chatIdHint")}
-              </p>
-            </div>
+            {chatIdField}
           </>
         ) : null}
 
@@ -401,7 +431,7 @@ function TelegramCard({
             <div className="flex items-center gap-2 text-sm">
               <Badge variant="secondary">{t("settings.telegram.pendingRestart")}</Badge>
             </div>
-            {showIdentity}
+            {renderIdentity({ asLink: false })}
             <div className="flex flex-wrap items-center gap-2">
               <Button onClick={restart}>{t("settings.telegram.restart")}</Button>
               <p className="text-xs text-muted-foreground">
@@ -423,14 +453,59 @@ function TelegramCard({
                   </span>
                 </>
               ) : (
-                <Badge variant="outline">{t("settings.telegram.notConnected")}</Badge>
+                <Badge variant="outline">
+                  {t("settings.telegram.awaitingBinding")}
+                </Badge>
               )}
             </div>
-            {showIdentity}
+            {renderIdentity({
+              asLink: connection.state === "awaitingBinding",
+            })}
+            {connection.state === "awaitingBinding" ? (
+              <p className="text-sm text-muted-foreground">
+                {t("settings.telegram.startHint")}
+              </p>
+            ) : null}
+            {manualChatId}
           </div>
         ) : null}
       </CardContent>
     </Card>
+  );
+}
+
+function ChatIdField({
+  value,
+  onChange,
+  onSave,
+  pending,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  onSave: () => void;
+  pending: boolean;
+}) {
+  const { t } = useLanguage();
+
+  return (
+    <div className="space-y-2">
+      <Label htmlFor="chat-id">{t("settings.telegram.chatIdLabel")}</Label>
+      <div className="flex max-w-sm items-center gap-2">
+        <Input
+          id="chat-id"
+          placeholder={t("settings.telegram.chatIdPlaceholder")}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        />
+        <Button onClick={onSave} disabled={pending || value.trim() === ""}>
+          <Send data-icon="inline-start" />
+          {t("common.save")}
+        </Button>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        {t("settings.telegram.chatIdHint")}
+      </p>
+    </div>
   );
 }
 
