@@ -16,7 +16,7 @@ Telegram bot. Everything runs on your machine: SQLite storage, no accounts, no c
 
 [![Support](https://img.shields.io/badge/💖_Support_the_author-FF5E5B?style=for-the-badge)](https://www.donationalerts.com/r/h4rr0u)
 
-**Current version: v1.4.0**
+**Current version: v1.5.0**
 
 ## Contents
 
@@ -107,7 +107,7 @@ Open the [Releases page](https://github.com/h4rr0u/Simple-Habit-Tracker/releases
 and download the installer from the latest release:
 
 ```
-Habit Tracker_1.4.0_x64-setup.exe   (~40 MB)
+Habit Tracker_1.5.0_x64-setup.exe
 ```
 
 ### Step 2. Run it
@@ -189,9 +189,14 @@ folder.
 
 ## Telegram bot (optional)
 
-The web app works without Telegram — the bot only adds reminders and quick
-check-ins from your phone. It reads the same `.env` file and writes to the same
-SQLite database.
+The app works without Telegram — the bot only adds reminders and quick
+check-ins from your phone. It writes to the same SQLite database.
+
+In the Windows desktop app, open Settings and paste your bot token into the
+Telegram card. Save it, restart the app when prompted, then open the bot link
+and send `/start`. The card updates automatically while visible. You can also
+replace the token or delete the connection there. For a source checkout, use
+the `.env` setup below instead.
 
 <p align="center">
   <img src="docs/screenshots/telegram-bot.png" width="300" alt="Telegram bot: inline menu with today's habits, streaks and quick check-in buttons">

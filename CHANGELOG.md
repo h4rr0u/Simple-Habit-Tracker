@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.5.0
+
+### Added
+
+- Guided Telegram setup in desktop Settings: validate and save a bot token,
+  restart to apply it, and bind a chat with `/start`.
+- Desktop controls to replace or delete a connection, enable a saved token and
+  enter a chat ID manually in Details.
+- Token validation distinguishes Telegram rejection from network failures;
+  failed validation leaves the existing connection intact.
+- Desktop setup stores the token locally in `config.json` and migrates legacy
+  `.env` tokens when enabled. Replacing a token for the same bot preserves the
+  bound chat; switching bots requires binding again.
+
+### Changed
+
+- The desktop Telegram card refreshes connection status while visible and reports
+  bot failures with a suggested next action.
+
 ## [1.4.0] - 2026-12-08
 
 This release adds a Windows desktop app built on Tauri that wraps the Next.js

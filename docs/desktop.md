@@ -144,8 +144,9 @@ Per-user NSIS install (`installMode: currentUser`), so no elevation:
   (`NSIS_HOOK_POSTINSTALL` calls the template's own
   `CreateOrUpdateDesktopShortcut`, so it exists even for silent installs).
 - User data: `%APPDATA%\HabitTracker\`
-  - `config.json` (`telegramBot`, `autostart`; defaults are `false` / `true`)
-  - `.env` (`TELEGRAM_BOT_TOKEN` and other optional keys)
+  - `config.json` (`telegramBot`, `autostart`; defaults are `false` / `true`,
+    plus the saved Telegram token and bot identity when configured)
+  - `.env` (optional keys; legacy `TELEGRAM_BOT_TOKEN` is still read as a fallback)
   - `data/habit-tracker.db` (WAL/SHM alongside)
   - `backups/`
   - `logs/app.log` (`[web]`, `[bot]`, `[supervisor]` lines; tokens redacted)
@@ -219,11 +220,24 @@ desktop product. The desktop app does not use, patch or delete them.
 
 The bot bundle is built from `scripts/build-bot.mjs` (`buildBot(outfile)`) and
 staged as `app/bot.mjs`; `--fast` / `desktop:build:fast` omits it (the desktop
-supervisor then has no bot child). Enable it in Settings (or `config.json`:
-`telegramBot: true`) and provide a token via `TELEGRAM_BOT_TOKEN` in
-`%APPDATA%\HabitTracker\.env`, or `telegramBotToken` in `config.json`. The bot
-starts only when both are present; bot failures are logged and do not stop the
-web UI. Use a full build when testing bot changes.
+supervisor then has no bot child). In desktop Settings, create a bot with
+[@BotFather](https://t.me/BotFather), paste its token into the Telegram card
+and save. The app validates the token with Telegram before saving it locally.
+Choose Restart app when prompted, then open the bot link and send `/start` to
+bind the chat. The visible card refreshes its status about every five seconds.
+
+Use Replace token to change the token, or Delete connection to remove the
+token and chat binding. Deleting keeps habits and reminders, but reminders will
+not be delivered. Once a token is saved, Details also offers manual chat ID
+entry. A saved but disabled bot can be enabled from the card. If the bot fails,
+the card suggests replacing the token for authentication failures or restarting
+for other failures. Bot failures do not stop the web UI. Use a full build when
+testing bot changes.
+
+The token is stored in `config.json` and is not displayed after saving.
+Legacy tokens in `%APPDATA%\HabitTracker\.env` remain readable; saving a
+replacement, enabling a legacy token or deleting the connection removes the
+`TELEGRAM_BOT_TOKEN` line from that file.
 
 ## Installer behaviour (WebView2)
 
@@ -246,4 +260,4 @@ installer. No extra installers are produced.
 | Installer aborts on WebView2 | No network to the bootstrapper; install the Evergreen Runtime manually |
 | Window opens blank | Check `%APPDATA%\HabitTracker\logs\app.log` for `[web]` startup errors |
 | Old habits missing | Data was not adopted; copy `habit-tracker.db` manually (above) |
-| Bot silent | `telegramBot` false, missing token, or `--fast` build without `app/bot.mjs` |
+| Bot silent | Check the Telegram card for status and suggested action; `--fast` builds omit `app/bot.mjs` |
