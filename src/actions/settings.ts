@@ -186,6 +186,8 @@ const desktopAutostartSchema = z.object({
   enabled: z.boolean(),
 });
 
+const getTelegramConnectionStatusSchema = z.object({});
+
 /* ------------------------------- actions ------------------------------ */
 
 /** Saves the Telegram chat id the bot delivers messages to. */
@@ -427,6 +429,32 @@ export async function deleteTelegramConnectionAction(
     const status = readTelegramConnectionStatus(null);
     if (!status) return { ok: false, error: DESKTOP_ONLY_ERROR };
     revalidatePath("/settings");
+    return { ok: true, data: status };
+  } catch (error) {
+    return { ok: false, error: toErrorMessage(error) };
+  }
+}
+
+/**
+ * Reads the current desktop Telegram connection state for settings polling.
+ * Only the safe derived projection is returned; the token never leaves the
+ * server.
+ */
+export async function getTelegramConnectionStatusAction(
+  input: z.input<typeof getTelegramConnectionStatusSchema>
+): Promise<ActionResult<TelegramConnectionStatus>> {
+  const parsed = getTelegramConnectionStatusSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: firstIssueMessage(parsed.error) };
+  }
+  if (!isDesktopManaged()) {
+    return { ok: false, error: DESKTOP_ONLY_ERROR };
+  }
+
+  try {
+    const chatId = (await getTelegramChatId()) ?? null;
+    const status = readTelegramConnectionStatus(chatId);
+    if (!status) return { ok: false, error: DESKTOP_ONLY_ERROR };
     return { ok: true, data: status };
   } catch (error) {
     return { ok: false, error: toErrorMessage(error) };

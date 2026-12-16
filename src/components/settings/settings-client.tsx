@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Bot, Eye, EyeOff, Heart, Send, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -9,6 +9,7 @@ import {
   deleteReminderAction,
   deleteTelegramConnectionAction,
   enableTelegramBotAction,
+  getTelegramConnectionStatusAction,
   replaceTelegramTokenAction,
   saveChatIdAction,
   saveTelegramTokenAction,
@@ -177,6 +178,57 @@ function TelegramCard({
   const [replacingToken, setReplacingToken] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deletePending, setDeletePending] = useState(false);
+
+  // Desktop states refresh while the settings page is open and visible, so
+  // /start binding, a completed restart and running-bot failures appear
+  // without reloading. Failed polls stay silent and never touch form inputs.
+  const desktopManaged = desktopConnection !== null;
+  useEffect(() => {
+    if (!desktopManaged) return;
+
+    let cancelled = false;
+    let timer: ReturnType<typeof setInterval> | null = null;
+
+    const poll = async () => {
+      try {
+        const result = await getTelegramConnectionStatusAction({});
+        if (!cancelled && !document.hidden && result.ok) {
+          setConnection(result.data);
+        }
+      } catch {
+        // Transient poll failures are silent; the next tick retries.
+      }
+    };
+
+    const stop = () => {
+      if (timer !== null) {
+        clearInterval(timer);
+        timer = null;
+      }
+    };
+
+    const start = () => {
+      if (timer !== null || document.hidden) return;
+      timer = setInterval(poll, 5000);
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        stop();
+      } else {
+        void poll();
+        start();
+      }
+    };
+
+    start();
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      cancelled = true;
+      stop();
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [desktopManaged]);
 
   const save = async () => {
     setPending(true);

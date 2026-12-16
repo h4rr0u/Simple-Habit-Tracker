@@ -21,10 +21,12 @@ import { readTelegramConnectionStatus } from "@/lib/telegram-connection";
 import {
   deleteTelegramConnectionAction,
   enableTelegramBotAction,
+  getTelegramConnectionStatusAction,
   replaceTelegramTokenAction,
   saveTelegramTokenAction,
   setDesktopAutostartAction,
 } from "./settings";
+import { hashTelegramToken } from "@/lib/desktop-config";
 
 /**
  * Desktop-only settings actions: a plain browser deployment is rejected, token
@@ -150,6 +152,105 @@ describe("desktop-only gating", () => {
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error).toMatch(/desktop/i);
     expect(readConfig()).toBeNull();
+  });
+
+  it("rejects reading the connection status outside the desktop app", async () => {
+    const result = await getTelegramConnectionStatusAction({});
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toMatch(/desktop/i);
+    const queries = await import("@/db/queries");
+    expect(queries.getTelegramChatId).not.toHaveBeenCalled();
+  });
+});
+
+describe("connection status read", () => {
+  it("returns the derived state from saved config, startup snapshot and chat binding without the token", async () => {
+    enterDesktop();
+    const token = "777:running-secret";
+    writeFileSync(
+      configFile,
+      JSON.stringify({
+        telegramBot: true,
+        telegramBotToken: token,
+        telegramBotUsername: "my_bot",
+        telegramBotId: 777,
+      }),
+    );
+    process.env.HABIT_DESKTOP_STARTUP_TELEGRAM = JSON.stringify({
+      telegramBot: true,
+      tokenHash: hashTelegramToken(token),
+    });
+    const queries = await import("@/db/queries");
+    vi.mocked(queries.getTelegramChatId).mockResolvedValueOnce(undefined);
+
+    const awaiting = await getTelegramConnectionStatusAction({});
+
+    expect(awaiting).toEqual({
+      ok: true,
+      data: {
+        state: "awaitingBinding",
+        botUsername: "my_bot",
+        botId: 777,
+        chatId: null,
+      },
+    });
+    expect(JSON.stringify(awaiting)).not.toContain(token);
+
+    vi.mocked(queries.getTelegramChatId).mockResolvedValueOnce(555);
+    const connected = await getTelegramConnectionStatusAction({});
+
+    expect(connected).toEqual({
+      ok: true,
+      data: {
+        state: "connected",
+        botUsername: "my_bot",
+        botId: 777,
+        chatId: 555,
+      },
+    });
+    expect(JSON.stringify(connected)).not.toContain(token);
+  });
+
+  it("reports a running-bot failure noticed on a later status read", async () => {
+    enterDesktop();
+    const token = "778:crash-secret";
+    writeFileSync(
+      configFile,
+      JSON.stringify({
+        telegramBot: true,
+        telegramBotToken: token,
+        telegramBotUsername: "crash_bot",
+        telegramBotId: 778,
+      }),
+    );
+    process.env.HABIT_DESKTOP_STARTUP_TELEGRAM = JSON.stringify({
+      telegramBot: true,
+      tokenHash: hashTelegramToken(token),
+    });
+    const queries = await import("@/db/queries");
+    vi.mocked(queries.getTelegramChatId).mockResolvedValue(undefined);
+
+    const before = await getTelegramConnectionStatusAction({});
+    expect(before.ok && before.data.state).toBe("awaitingBinding");
+
+    writeFileSync(
+      join(dir, "bot-status.json"),
+      JSON.stringify({ state: "failed", failureKind: "auth" }),
+    );
+    const after = await getTelegramConnectionStatusAction({});
+
+    expect(after).toEqual({
+      ok: true,
+      data: {
+        state: "failedToStart",
+        failureKind: "auth",
+        botUsername: "crash_bot",
+        botId: 778,
+        chatId: null,
+      },
+    });
+    expect(JSON.stringify(after)).not.toContain(token);
   });
 });
 
