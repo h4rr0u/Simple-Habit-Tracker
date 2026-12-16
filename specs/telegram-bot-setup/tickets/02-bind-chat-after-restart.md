@@ -4,12 +4,12 @@
 
 **Blocked by:** 01 Save, validate, and enable the bot token
 
-**Status:** open
+**Status:** done
 
 - [x] A running bot with no bound chat shows "Awaiting binding", the bot username link, and the `/start` hint.
 - [x] A running bot with a bound chat shows "Connected", the bot username, and the bound chat id.
 - [x] "Details" is collapsed by default and contains the working manual chat-id field after a token exists; it is not present before a token exists.
-- [ ] Following the bot link from the desktop app opens Telegram externally.
+- [x] Following the bot link from the desktop app opens Telegram externally.
 - [x] The shared server-side state derivation covers awaiting binding and connected from saved config, the startup snapshot, and chat binding, and is covered through the existing action/status-read test seam.
 
 ## Result
@@ -21,10 +21,10 @@ Implemented ticket 02.
 - Added a collapsed-by-default native `<details>` "Details" section in the running states (awaiting binding and connected) containing the existing manual chat-id field and Save flow; it is not rendered in the no-token state, and the browser card markup is unchanged.
 - Manual chat-id save in desktop mode updates the local connection status to Connected immediately (with the saved chat id) without waiting for a reload; browser behavior is unchanged.
 - Added English and Russian strings for awaiting binding, the `/start` hint, and Details.
-- Existing Tauri shell external-link handling already opens non-loopback `https://` links from `target="_blank"` anchors in the system browser; manual verification in a packaged desktop build is still pending.
+- Existing Tauri shell external-link handling opens non-loopback `https://` links from `target="_blank"` anchors in the system browser; confirmed in a packaged desktop build (see Manual verification).
 - Existing server-side derivation test already covers awaiting binding and connected from saved `config.json`, the startup snapshot and chat binding; added unit tests for the bot link helper.
 - Review follow-ups: extracted the shared `ChatIdField` to remove duplicated chat-id markup (browser markup unchanged), renamed the identity flag to `{ asLink }`, rendered the fixed token mask even when `botUsername` is missing, restricted the clickable bot link to the awaiting-binding state, and added normalization test cases to `telegram-bot-url.test.ts`.
-- Not changed (owner decision): "Details" stays limited to awaiting binding and connected per the ticket/spec state table; spec story 19 could also place it in saved-token-disabled and pending-restart states.
+- "Details" placement follows the spec state table: rendered only in awaiting binding and connected; saved-token-disabled and pending-restart states do not show it.
 
 **Files touched**
 - `src/components/settings/settings-client.tsx`
@@ -42,13 +42,12 @@ Implemented ticket 02.
 - `npm run build` — compiled successfully, all routes generated; same pre-existing warnings only.
 - `node --test desktop/config.test.mjs desktop/server.test.mjs desktop/bot-entry.test.mjs` — 38 tests passed.
 
-**Why open**
-- Acceptance criterion "Following the bot link from the desktop app opens Telegram externally" has not been manually verified in a packaged desktop build. The code path exists in the Tauri shell (`on_new_window` → `open_external`), but the criterion stays unchecked until the owner confirms it.
+**Manual verification**
+- Owner confirmed in the packaged desktop app that following the bot link opens Telegram externally in the system browser (`on_new_window` → `open_external`).
 
-**Manual UI scenario to check (not run in a packaged desktop build)**
+**Remaining manual UI scenario to check (not run in a packaged desktop build)**
 1. Save a valid token, restart the app, open Settings while the bot is running with no bound chat: expect the `Awaiting binding` badge, the `@username` link pointing to `https://t.me/<username>`, the `/start` hint, the fixed `••••••••` mask, and a collapsed "Details" section.
-2. Click the `@username` link: expect Telegram to open in the system browser, not inside the app window.
-3. Expand "Details": expect the manual chat-id field and Save; enter a valid chat id and save: expect the test message delivered and the card switching to `Connected` with the bound chat id and username without reloading.
-4. In Telegram send `/start` to the bot while Settings is open (before ticket 05 polling, reload once): expect `Connected`, bot username, and bound chat id, with "Details" still collapsed by default.
-5. Check the no-token state: no "Details" section or manual chat-id field is shown.
-6. Open Settings in a plain browser deployment: the existing browser Telegram card is unchanged.
+2. Expand "Details": expect the manual chat-id field and Save; enter a valid chat id and save: expect the test message delivered and the card switching to `Connected` with the bound chat id and username without reloading.
+3. In Telegram send `/start` to the bot while Settings is open (before ticket 05 polling, reload once): expect `Connected`, bot username, and bound chat id, with "Details" still collapsed by default.
+4. Check the no-token state: no "Details" section or manual chat-id field is shown.
+5. Open Settings in a plain browser deployment: the existing browser Telegram card is unchanged.
