@@ -7,7 +7,9 @@ import { toast } from "sonner";
 import {
   createReminderAction,
   deleteReminderAction,
+  deleteTelegramConnectionAction,
   enableTelegramBotAction,
+  replaceTelegramTokenAction,
   saveChatIdAction,
   saveTelegramTokenAction,
   toggleReminderAction,
@@ -29,6 +31,14 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   Select,
   SelectContent,
@@ -164,6 +174,9 @@ function TelegramCard({
   const [showToken, setShowToken] = useState(false);
   const [tokenPending, setTokenPending] = useState(false);
   const [enablePending, setEnablePending] = useState(false);
+  const [replacingToken, setReplacingToken] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deletePending, setDeletePending] = useState(false);
 
   const save = async () => {
     setPending(true);
@@ -212,6 +225,55 @@ function TelegramCard({
     }
   };
 
+  const replaceToken = async () => {
+    setTokenPending(true);
+    try {
+      const result = await replaceTelegramTokenAction({ token });
+      if (result.ok) {
+        setConnection(result.data);
+        if (result.data.chatId === null) setValue("");
+        setToken("");
+        setShowToken(false);
+        setReplacingToken(false);
+        toast.success(
+          t(
+            result.data.state === "pendingRestart"
+              ? "settings.telegram.tokenReplacedToast"
+              : "settings.telegram.connectionUpdatedToast",
+          ),
+        );
+      } else {
+        toast.error(translateActionError(t, result.error));
+      }
+    } catch {
+      toast.error(t("settings.telegram.tokenSaveFailed"));
+    } finally {
+      setTokenPending(false);
+    }
+  };
+
+  const deleteConnection = async () => {
+    setDeletePending(true);
+    try {
+      const result = await deleteTelegramConnectionAction({});
+      if (result.ok) {
+        setConnection(result.data);
+        setToken("");
+        setShowToken(false);
+        setReplacingToken(false);
+        setValue("");
+        setDeleteOpen(false);
+        toast.success(t("settings.telegram.connectionDeletedToast"));
+      } else {
+        toast.error(translateActionError(t, result.error));
+      }
+    } catch {
+      toast.error(t("settings.telegram.deleteFailed"));
+    } finally {
+      setDeletePending(false);
+    }
+  };
+
   const enableBot = async () => {
     setEnablePending(true);
     try {
@@ -228,6 +290,41 @@ function TelegramCard({
       setEnablePending(false);
     }
   };
+
+  const startReplace = () => {
+    setToken("");
+    setShowToken(false);
+    setReplacingToken(true);
+  };
+
+  const cancelReplace = () => {
+    setToken("");
+    setShowToken(false);
+    setReplacingToken(false);
+  };
+
+  const tokenForm = (onSubmit: () => void, onCancel?: () => void) => (
+    <TokenField
+      token={token}
+      onChange={setToken}
+      showToken={showToken}
+      onToggleShow={() => setShowToken((shown) => !shown)}
+      onSubmit={onSubmit}
+      onCancel={onCancel}
+      pending={tokenPending}
+    />
+  );
+
+  const connectionActions = (
+    <div className="flex flex-wrap items-center gap-2">
+      <Button variant="outline" onClick={startReplace}>
+        {t("settings.telegram.replaceToken")}
+      </Button>
+      <Button variant="destructive" onClick={() => setDeleteOpen(true)}>
+        {t("settings.telegram.deleteConnection")}
+      </Button>
+    </div>
+  );
 
   const restart = async () => {
     const ok = await restartDesktop();
@@ -364,54 +461,7 @@ function TelegramCard({
               </ol>
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="telegram-bot-token">
-                {t("settings.telegram.tokenLabel")}
-              </Label>
-              <div className="flex max-w-md items-center gap-2">
-                <div className="relative flex-1">
-                  <Input
-                    id="telegram-bot-token"
-                    type={showToken ? "text" : "password"}
-                    placeholder={t("settings.telegram.tokenPlaceholder")}
-                    value={token}
-                    onChange={(e) => setToken(e.target.value)}
-                    className="pr-10"
-                    autoComplete="off"
-                    spellCheck={false}
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="absolute right-1 top-1/2 size-7 -translate-y-1/2"
-                    onClick={() => setShowToken((shown) => !shown)}
-                    aria-label={t(
-                      showToken
-                        ? "settings.telegram.hideToken"
-                        : "settings.telegram.showToken",
-                    )}
-                    aria-pressed={showToken}
-                  >
-                    {showToken ? (
-                      <EyeOff className="size-4" />
-                    ) : (
-                      <Eye className="size-4" />
-                    )}
-                  </Button>
-                </div>
-                <Button
-                  onClick={saveToken}
-                  disabled={tokenPending || token.trim() === ""}
-                >
-                  <Send data-icon="inline-start" />
-                  {t("common.save")}
-                </Button>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                {t("settings.telegram.tokenHint")}
-              </p>
-            </div>
+            {tokenForm(saveToken)}
           </>
         ) : null}
 
@@ -420,9 +470,13 @@ function TelegramCard({
             <div className="flex items-center gap-2 text-sm">
               <Badge variant="outline">{t("settings.telegram.notConnected")}</Badge>
             </div>
-            <Button onClick={enableBot} disabled={enablePending}>
-              {t("settings.telegram.enableBot")}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button onClick={enableBot} disabled={enablePending}>
+                {t("settings.telegram.enableBot")}
+              </Button>
+              {connectionActions}
+            </div>
+            {replacingToken ? tokenForm(replaceToken, cancelReplace) : null}
           </div>
         ) : null}
 
@@ -434,10 +488,12 @@ function TelegramCard({
             {renderIdentity({ asLink: false })}
             <div className="flex flex-wrap items-center gap-2">
               <Button onClick={restart}>{t("settings.telegram.restart")}</Button>
-              <p className="text-xs text-muted-foreground">
-                {t("settings.telegram.restartHint")}
-              </p>
+              {connectionActions}
             </div>
+            <p className="text-xs text-muted-foreground">
+              {t("settings.telegram.restartHint")}
+            </p>
+            {replacingToken ? tokenForm(replaceToken, cancelReplace) : null}
           </div>
         ) : null}
 
@@ -466,11 +522,110 @@ function TelegramCard({
                 {t("settings.telegram.startHint")}
               </p>
             ) : null}
+            {connectionActions}
+            {replacingToken ? tokenForm(replaceToken, cancelReplace) : null}
             {manualChatId}
           </div>
         ) : null}
       </CardContent>
+      <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("settings.telegram.deleteConfirmTitle")}</DialogTitle>
+            <DialogDescription>
+              {t("settings.telegram.deleteConfirmDescription")}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setDeleteOpen(false)}
+              disabled={deletePending}
+            >
+              {t("common.cancel")}
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={deleteConnection}
+              disabled={deletePending}
+            >
+              {t("settings.telegram.deleteConnection")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Card>
+  );
+}
+
+function TokenField({
+  token,
+  onChange,
+  showToken,
+  onToggleShow,
+  onSubmit,
+  onCancel,
+  pending,
+}: {
+  token: string;
+  onChange: (value: string) => void;
+  showToken: boolean;
+  onToggleShow: () => void;
+  onSubmit: () => void;
+  onCancel?: () => void;
+  pending: boolean;
+}) {
+  const { t } = useLanguage();
+
+  return (
+    <div className="space-y-2">
+      <Label htmlFor="telegram-bot-token">{t("settings.telegram.tokenLabel")}</Label>
+      <div className="flex max-w-md items-center gap-2">
+        <div className="relative flex-1">
+          <Input
+            id="telegram-bot-token"
+            type={showToken ? "text" : "password"}
+            placeholder={t("settings.telegram.tokenPlaceholder")}
+            value={token}
+            onChange={(e) => onChange(e.target.value)}
+            className="pr-10"
+            autoComplete="off"
+            spellCheck={false}
+          />
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="absolute right-1 top-1/2 size-7 -translate-y-1/2"
+            onClick={onToggleShow}
+            aria-label={t(
+              showToken
+                ? "settings.telegram.hideToken"
+                : "settings.telegram.showToken",
+            )}
+            aria-pressed={showToken}
+          >
+            {showToken ? (
+              <EyeOff className="size-4" />
+            ) : (
+              <Eye className="size-4" />
+            )}
+          </Button>
+        </div>
+        <Button onClick={onSubmit} disabled={pending || token.trim() === ""}>
+          <Send data-icon="inline-start" />
+          {t("common.save")}
+        </Button>
+        {onCancel ? (
+          <Button variant="outline" onClick={onCancel} disabled={pending}>
+            {t("common.cancel")}
+          </Button>
+        ) : null}
+      </div>
+      <p className="text-xs text-muted-foreground">
+        {t("settings.telegram.tokenHint")}
+      </p>
+    </div>
   );
 }
 

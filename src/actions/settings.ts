@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import {
+  clearTelegramChatId,
   createReminder,
   deleteReminder,
   getBotLanguage,
@@ -121,6 +122,26 @@ async function sendChatBindingTest(chatId: number): Promise<void> {
   }
 }
 
+/**
+ * Writes a validated token and identity to `config.json`, enables the bot and
+ * removes the legacy `.env` token line. The startup snapshot is captured
+ * before mutating so a later page reload still reports pending restart until
+ * the app actually restarts.
+ */
+function persistDesktopTelegramToken(
+  token: string,
+  bot: { id: number; username: string }
+): void {
+  readDesktopTelegramSnapshot();
+  updateDesktopConfig({
+    telegramBotToken: token,
+    telegramBotId: bot.id,
+    telegramBotUsername: bot.username,
+    telegramBot: true,
+  });
+  removeLegacyTelegramToken();
+}
+
 /* ------------------------------ schemas ------------------------------- */
 
 const timeSchema = z
@@ -157,6 +178,9 @@ const saveTelegramTokenSchema = z.object({
 });
 
 const enableTelegramBotSchema = z.object({});
+
+const replaceTelegramTokenSchema = saveTelegramTokenSchema;
+const deleteTelegramConnectionSchema = z.object({});
 
 const desktopAutostartSchema = z.object({
   enabled: z.boolean(),
@@ -271,16 +295,7 @@ export async function saveTelegramTokenAction(
     const token = parsed.data.token;
     const bot = await validateTelegramBotToken(token);
     const chatId = (await getTelegramChatId()) ?? null;
-    // Capture the startup snapshot before mutating so a later page reload
-    // still reports pending restart until the app actually restarts.
-    readDesktopTelegramSnapshot();
-    updateDesktopConfig({
-      telegramBotToken: token,
-      telegramBotId: bot.id,
-      telegramBotUsername: bot.username,
-      telegramBot: true,
-    });
-    removeLegacyTelegramToken();
+    persistDesktopTelegramToken(token, bot);
     const status = readTelegramConnectionStatus(chatId);
     if (!status) return { ok: false, error: DESKTOP_ONLY_ERROR };
     revalidatePath("/settings");
@@ -312,15 +327,104 @@ export async function enableTelegramBotAction(
     }
     const bot = await validateTelegramBotToken(saved.token);
     const chatId = (await getTelegramChatId()) ?? null;
-    readDesktopTelegramSnapshot();
-    updateDesktopConfig({
-      telegramBotToken: saved.token,
-      telegramBotId: bot.id,
-      telegramBotUsername: bot.username,
-      telegramBot: true,
-    });
-    removeLegacyTelegramToken();
+    persistDesktopTelegramToken(saved.token, bot);
     const status = readTelegramConnectionStatus(chatId);
+    if (!status) return { ok: false, error: DESKTOP_ONLY_ERROR };
+    revalidatePath("/settings");
+    return { ok: true, data: status };
+  } catch (error) {
+    return { ok: false, error: toErrorMessage(error) };
+  }
+}
+
+/**
+ * Replaces the saved bot token after validating the new one with Telegram.
+ * Same-bot replacements keep the bound chat; a different bot or an old token
+ * Telegram no longer accepts unbinds it.
+ */
+export async function replaceTelegramTokenAction(
+  input: z.input<typeof replaceTelegramTokenSchema>
+): Promise<ActionResult<TelegramConnectionStatus>> {
+  const parsed = replaceTelegramTokenSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: firstIssueMessage(parsed.error) };
+  }
+  if (!isDesktopManaged()) {
+    return { ok: false, error: DESKTOP_ONLY_ERROR };
+  }
+
+  try {
+    const token = parsed.data.token;
+    const bot = await validateTelegramBotToken(token);
+    const chatId = (await getTelegramChatId()) ?? null;
+    let sameBot = false;
+
+    if (chatId !== null) {
+      const previous = readDesktopTelegramTokenWithSource();
+      if (previous) {
+        if (previous.token === token) {
+          sameBot = true;
+        } else {
+          try {
+            const oldBot = await validateTelegramBotToken(previous.token);
+            sameBot = oldBot.id === bot.id;
+          } catch (error) {
+            // Only a token Telegram rejects proves it is no longer valid.
+            // A transient network failure must not wipe the bound chat.
+            if (
+              !(error instanceof Error) ||
+              error.message !== BOT_TOKEN_REJECTED_ERROR
+            ) {
+              throw error;
+            }
+          }
+        }
+      }
+    }
+
+    persistDesktopTelegramToken(token, bot);
+    let nextChatId = chatId;
+    if (chatId !== null && !sameBot) {
+      await clearTelegramChatId();
+      nextChatId = null;
+    }
+    const status = readTelegramConnectionStatus(nextChatId);
+    if (!status) return { ok: false, error: DESKTOP_ONLY_ERROR };
+    revalidatePath("/settings");
+    return { ok: true, data: status };
+  } catch (error) {
+    return { ok: false, error: toErrorMessage(error) };
+  }
+}
+
+/**
+ * Removes the saved token and legacy `.env` line, disables the bot and
+ * unbinds the chat while keeping habits and reminders.
+ */
+export async function deleteTelegramConnectionAction(
+  input: z.input<typeof deleteTelegramConnectionSchema>
+): Promise<ActionResult<TelegramConnectionStatus>> {
+  const parsed = deleteTelegramConnectionSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: firstIssueMessage(parsed.error) };
+  }
+  if (!isDesktopManaged()) {
+    return { ok: false, error: DESKTOP_ONLY_ERROR };
+  }
+
+  try {
+    // Capture the startup snapshot before mutating so a deleted running
+    // connection reports pending restart until the app actually restarts.
+    readDesktopTelegramSnapshot();
+    removeLegacyTelegramToken();
+    updateDesktopConfig({
+      telegramBotToken: null,
+      telegramBotId: null,
+      telegramBotUsername: null,
+      telegramBot: false,
+    });
+    await clearTelegramChatId();
+    const status = readTelegramConnectionStatus(null);
     if (!status) return { ok: false, error: DESKTOP_ONLY_ERROR };
     revalidatePath("/settings");
     return { ok: true, data: status };

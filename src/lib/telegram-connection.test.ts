@@ -63,6 +63,25 @@ describe("telegram connection state", () => {
     });
   });
 
+  it("reports pendingRestart when a running bot connection was deleted", () => {
+    enterDesktop();
+    process.env.HABIT_DESKTOP_STARTUP_TELEGRAM = JSON.stringify({
+      telegramBot: true,
+      tokenHash: hashTelegramToken("old-token"),
+    });
+    writeFileSync(
+      join(dir, "config.json"),
+      JSON.stringify({ telegramBot: false }),
+    );
+
+    expect(readTelegramConnectionStatus(null)).toEqual({
+      state: "pendingRestart",
+      botUsername: null,
+      botId: null,
+      chatId: null,
+    });
+  });
+
   it("reports savedTokenDisabled for a disabled legacy env token", () => {
     enterDesktop();
     writeFileSync(join(dir, "config.json"), JSON.stringify({ telegramBot: false }));

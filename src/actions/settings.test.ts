@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
 vi.mock("@/db/queries", () => ({
+  clearTelegramChatId: vi.fn(),
   createReminder: vi.fn(),
   deleteReminder: vi.fn(),
   getBotLanguage: vi.fn(),
@@ -18,7 +19,9 @@ vi.mock("@/db/queries", () => ({
 
 import { readTelegramConnectionStatus } from "@/lib/telegram-connection";
 import {
+  deleteTelegramConnectionAction,
   enableTelegramBotAction,
+  replaceTelegramTokenAction,
   saveTelegramTokenAction,
   setDesktopAutostartAction,
 } from "./settings";
@@ -121,6 +124,23 @@ describe("desktop-only gating", () => {
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error).toMatch(/desktop/i);
     expect(fetchMock).not.toHaveBeenCalled();
+    expect(readConfig()).toBeNull();
+  });
+
+  it("rejects replacing a token outside the desktop app", async () => {
+    const result = await replaceTelegramTokenAction({ token: "123:secret" });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toMatch(/desktop/i);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(readConfig()).toBeNull();
+  });
+
+  it("rejects deleting the connection outside the desktop app", async () => {
+    const result = await deleteTelegramConnectionAction({});
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toMatch(/desktop/i);
     expect(readConfig()).toBeNull();
   });
 
@@ -402,6 +422,251 @@ describe("enable bot", () => {
       error: "Could not reach Telegram to validate the bot token",
     });
     expect(readConfig()).toEqual(originalConfig);
+  });
+});
+
+describe("replace token", () => {
+  it("leaves the existing connection untouched when the new token is rejected", async () => {
+    enterDesktop();
+    const originalConfig = {
+      telegramBot: true,
+      telegramBotToken: "123:old-token",
+      telegramBotId: 123,
+      telegramBotUsername: "old_bot",
+      autostart: false,
+    };
+    const originalEnv = "# keep\nOTHER=1\nTELEGRAM_BOT_TOKEN=123:legacy\n";
+    writeFileSync(configFile, JSON.stringify(originalConfig));
+    writeFileSync(envFile, originalEnv);
+    fetchMock.mockResolvedValueOnce(telegramRejectedResponse());
+
+    const result = await replaceTelegramTokenAction({ token: "999:new-token" });
+
+    expect(result).toEqual({
+      ok: false,
+      error: "Telegram rejected the bot token",
+    });
+    expect(JSON.stringify(result)).not.toContain("new-token");
+    expect(readConfig()).toEqual(originalConfig);
+    expect(readFileSync(envFile, "utf8")).toBe(originalEnv);
+    const queries = await import("@/db/queries");
+    expect(queries.clearTelegramChatId).not.toHaveBeenCalled();
+    expect(queries.setTelegramChatId).not.toHaveBeenCalled();
+  });
+
+  it("leaves the existing connection untouched when Telegram is unreachable", async () => {
+    enterDesktop();
+    const originalConfig = {
+      telegramBot: true,
+      telegramBotToken: "123:old-token",
+      telegramBotId: 123,
+      telegramBotUsername: "old_bot",
+    };
+    writeFileSync(configFile, JSON.stringify(originalConfig));
+    fetchMock.mockRejectedValueOnce(new TypeError("fetch failed"));
+
+    const result = await replaceTelegramTokenAction({ token: "999:new-token" });
+
+    expect(result).toEqual({
+      ok: false,
+      error: "Could not reach Telegram to validate the bot token",
+    });
+    expect(readConfig()).toEqual(originalConfig);
+  });
+
+  it("rejects a same-bot replacement when the old token is no longer valid", async () => {
+    enterDesktop();
+    writeFileSync(
+      configFile,
+      JSON.stringify({
+        telegramBot: true,
+        telegramBotToken: "123:old-token",
+        telegramBotId: 123,
+        telegramBotUsername: "my_bot",
+      })
+    );
+    const queries = await import("@/db/queries");
+    vi.mocked(queries.getTelegramChatId).mockResolvedValue(555);
+    fetchMock
+      .mockResolvedValueOnce(getMeResponse("my_bot", 123))
+      .mockResolvedValueOnce(telegramRejectedResponse());
+
+    const result = await replaceTelegramTokenAction({ token: "123:new-token" });
+
+    expect(result).toEqual({
+      ok: true,
+      data: {
+        state: "pendingRestart",
+        botUsername: "my_bot",
+        botId: 123,
+        chatId: null,
+      },
+    });
+    expect(queries.clearTelegramChatId).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(result)).not.toContain("new-token");
+    expect(readConfig()).toEqual({
+      telegramBot: true,
+      autostart: true,
+      telegramBotToken: "123:new-token",
+      telegramBotId: 123,
+      telegramBotUsername: "my_bot",
+    });
+  });
+
+  it("leaves the connection untouched when the old token cannot be reached", async () => {
+    enterDesktop();
+    const originalConfig = {
+      telegramBot: true,
+      telegramBotToken: "123:old-token",
+      telegramBotId: 123,
+      telegramBotUsername: "my_bot",
+    };
+    writeFileSync(configFile, JSON.stringify(originalConfig));
+    const queries = await import("@/db/queries");
+    vi.mocked(queries.getTelegramChatId).mockResolvedValue(555);
+    fetchMock
+      .mockResolvedValueOnce(getMeResponse("my_bot", 123))
+      .mockRejectedValueOnce(new TypeError("fetch failed"));
+
+    const result = await replaceTelegramTokenAction({ token: "123:new-token" });
+
+    expect(result).toEqual({
+      ok: false,
+      error: "Could not reach Telegram to validate the bot token",
+    });
+    expect(readConfig()).toEqual(originalConfig);
+    expect(queries.clearTelegramChatId).not.toHaveBeenCalled();
+  });
+
+  it("keeps the bound chat when the replacement is for the same bot", async () => {
+    enterDesktop();
+    writeFileSync(
+      configFile,
+      JSON.stringify({
+        telegramBot: true,
+        telegramBotToken: "123:old-token",
+        telegramBotId: 123,
+        telegramBotUsername: "my_bot",
+        custom: { keep: true },
+      })
+    );
+    writeFileSync(
+      envFile,
+      "# keep\nOTHER=1\nTELEGRAM_BOT_TOKEN=123:legacy\nKEEP=2\n",
+    );
+    const queries = await import("@/db/queries");
+    vi.mocked(queries.getTelegramChatId).mockResolvedValue(555);
+    fetchMock
+      .mockResolvedValueOnce(getMeResponse("my_bot", 123))
+      .mockResolvedValueOnce(getMeResponse("my_bot", 123));
+
+    const result = await replaceTelegramTokenAction({
+      token: "  123:new-token  ",
+    });
+
+    expect(result).toEqual({
+      ok: true,
+      data: {
+        state: "pendingRestart",
+        botUsername: "my_bot",
+        botId: 123,
+        chatId: 555,
+      },
+    });
+    expect(queries.clearTelegramChatId).not.toHaveBeenCalled();
+    expect(readConfig()).toEqual({
+      telegramBot: true,
+      autostart: true,
+      telegramBotToken: "123:new-token",
+      telegramBotId: 123,
+      telegramBotUsername: "my_bot",
+      custom: { keep: true },
+    });
+    expect(readFileSync(envFile, "utf8")).toBe("# keep\nOTHER=1\nKEEP=2\n");
+    expect(JSON.stringify(result)).not.toContain("new-token");
+  });
+
+  it("unbinds the chat when the replacement belongs to a different bot", async () => {
+    enterDesktop();
+    writeFileSync(
+      configFile,
+      JSON.stringify({
+        telegramBot: true,
+        telegramBotToken: "123:old-token",
+        telegramBotId: 123,
+        telegramBotUsername: "old_bot",
+      })
+    );
+    const queries = await import("@/db/queries");
+    vi.mocked(queries.getTelegramChatId).mockResolvedValue(555);
+    fetchMock
+      .mockResolvedValueOnce(getMeResponse("new_bot", 999))
+      .mockResolvedValueOnce(getMeResponse("old_bot", 123));
+
+    const result = await replaceTelegramTokenAction({ token: "999:new-token" });
+
+    expect(result).toEqual({
+      ok: true,
+      data: {
+        state: "pendingRestart",
+        botUsername: "new_bot",
+        botId: 999,
+        chatId: null,
+      },
+    });
+    expect(queries.clearTelegramChatId).toHaveBeenCalledTimes(1);
+    expect(readConfig()).toEqual({
+      telegramBot: true,
+      autostart: true,
+      telegramBotToken: "999:new-token",
+      telegramBotId: 999,
+      telegramBotUsername: "new_bot",
+    });
+  });
+});
+
+describe("delete connection", () => {
+  it("removes the token, disables the bot and unbinds the chat without touching habits or reminders", async () => {
+    enterDesktop();
+    writeFileSync(
+      configFile,
+      JSON.stringify({
+        telegramBot: true,
+        autostart: false,
+        telegramBotToken: "123:old-token",
+        telegramBotId: 123,
+        telegramBotUsername: "my_bot",
+        custom: { keep: true },
+      })
+    );
+    writeFileSync(
+      envFile,
+      "# keep\nOTHER=1\nTELEGRAM_BOT_TOKEN=123:legacy\nKEEP=2\n",
+    );
+    const queries = await import("@/db/queries");
+    vi.mocked(queries.getTelegramChatId).mockResolvedValue(555);
+
+    const result = await deleteTelegramConnectionAction({});
+
+    expect(result).toEqual({
+      ok: true,
+      data: {
+        state: "pendingRestart",
+        botUsername: null,
+        botId: null,
+        chatId: null,
+      },
+    });
+    expect(JSON.stringify(result)).not.toContain("old-token");
+    expect(readConfig()).toEqual({
+      telegramBot: false,
+      autostart: false,
+      custom: { keep: true },
+    });
+    expect(readFileSync(envFile, "utf8")).toBe("# keep\nOTHER=1\nKEEP=2\n");
+    expect(queries.clearTelegramChatId).toHaveBeenCalledTimes(1);
+    expect(queries.deleteReminder).not.toHaveBeenCalled();
+    expect(queries.updateReminderEnabled).not.toHaveBeenCalled();
   });
 });
 

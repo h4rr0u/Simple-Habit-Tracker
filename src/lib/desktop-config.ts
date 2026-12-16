@@ -27,13 +27,13 @@ export const DESKTOP_CONFIG_DEFAULTS = Object.freeze({
   autostart: true,
 });
 
-/** Settings the UI is allowed to toggle. */
+/** Settings the UI is allowed to toggle; null removes a stored key. */
 export interface DesktopConfigPatch {
   telegramBot?: boolean;
   autostart?: boolean;
-  telegramBotToken?: string;
-  telegramBotId?: number;
-  telegramBotUsername?: string;
+  telegramBotToken?: string | null;
+  telegramBotId?: number | null;
+  telegramBotUsername?: string | null;
 }
 
 /** Parsed config; unknown keys (including the token) are preserved verbatim. */
@@ -128,11 +128,16 @@ export function updateDesktopConfig(patch: DesktopConfigPatch): DesktopConfig {
   if (patch.telegramBot !== undefined) next.telegramBot = patch.telegramBot;
   if (patch.autostart !== undefined) next.autostart = patch.autostart;
   if (patch.telegramBotToken !== undefined) {
-    next.telegramBotToken = patch.telegramBotToken;
+    if (patch.telegramBotToken === null) delete next.telegramBotToken;
+    else next.telegramBotToken = patch.telegramBotToken;
   }
-  if (patch.telegramBotId !== undefined) next.telegramBotId = patch.telegramBotId;
+  if (patch.telegramBotId !== undefined) {
+    if (patch.telegramBotId === null) delete next.telegramBotId;
+    else next.telegramBotId = patch.telegramBotId;
+  }
   if (patch.telegramBotUsername !== undefined) {
-    next.telegramBotUsername = patch.telegramBotUsername;
+    if (patch.telegramBotUsername === null) delete next.telegramBotUsername;
+    else next.telegramBotUsername = patch.telegramBotUsername;
   }
 
   const file = desktopConfigFile();

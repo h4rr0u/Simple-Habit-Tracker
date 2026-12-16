@@ -815,6 +815,11 @@ export async function setTelegramChatId(chatId: number): Promise<void> {
   await upsertSetting(TELEGRAM_CHAT_ID_KEY, chatId);
 }
 
+/** Removes the bound chat id so the bot waits for a new binding. */
+export async function clearTelegramChatId(): Promise<void> {
+  await db.delete(settings).where(eq(settings.key, TELEGRAM_CHAT_ID_KEY)).run();
+}
+
 /* --------------------------- user preferences ------------------------- */
 
 /** Language used by the Telegram bot. */

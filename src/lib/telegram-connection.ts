@@ -45,13 +45,12 @@ export function deriveTelegramConnectionStatus(input: {
     botId: input.botId,
     chatId: input.chatId,
   };
-  if (!input.hasToken) return { state: "noToken", ...base };
-
   const stale =
     input.snapshot !== null &&
     (input.telegramBot !== input.snapshot.telegramBot ||
       input.tokenHash !== input.snapshot.tokenHash);
   if (stale) return { state: "pendingRestart", ...base };
+  if (!input.hasToken) return { state: "noToken", ...base };
   if (!input.telegramBot) return { state: "savedTokenDisabled", ...base };
   if (input.chatId !== null) return { state: "connected", ...base };
   return { state: "awaitingBinding", ...base };
