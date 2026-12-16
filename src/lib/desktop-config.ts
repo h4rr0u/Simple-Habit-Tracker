@@ -52,7 +52,15 @@ export interface DesktopTelegramSnapshot {
   tokenHash: string;
 }
 
+export type DesktopBotFailureKind = "auth" | "other";
+
+/** Runtime status published by the bot child; never contains the token. */
+export type DesktopBotRuntimeStatus =
+  | { state: "running" }
+  | { state: "failed"; failureKind: DesktopBotFailureKind };
+
 const ENV_FILE = ".env";
+const BOT_STATUS_FILE = "bot-status.json";
 const STARTUP_SNAPSHOT_ENV = "HABIT_DESKTOP_STARTUP_TELEGRAM";
 
 /** Stable one-way fingerprint used to compare tokens without storing them. */
@@ -274,6 +282,32 @@ export function readDesktopTelegramSnapshot(): DesktopTelegramSnapshot | null {
   };
   fallbackSnapshots.set(key, snapshot);
   return snapshot;
+}
+
+/**
+ * Bot child runtime status from `<dataDir>/bot-status.json`, or null when it
+ * is missing, malformed, or not desktop-managed. Only fixed fields are read.
+ */
+export function readDesktopBotStatus(): DesktopBotRuntimeStatus | null {
+  const dir = dataRoot();
+  if (!dir) return null;
+  try {
+    const parsed: unknown = JSON.parse(
+      readFileSync(join(dir, BOT_STATUS_FILE), "utf8")
+    );
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+    const record = parsed as Record<string, unknown>;
+    if (record.state === "running") return { state: "running" };
+    if (
+      record.state === "failed" &&
+      (record.failureKind === "auth" || record.failureKind === "other")
+    ) {
+      return { state: "failed", failureKind: record.failureKind };
+    }
+    return null;
+  } catch {
+    return null;
+  }
 }
 
 /** Token for the settings actions: config/.env on desktop, env elsewhere. */

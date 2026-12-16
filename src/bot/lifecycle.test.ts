@@ -106,4 +106,28 @@ describe("startBot", () => {
       stub.restore();
     }
   });
+
+  it("hands a long-polling failure to onFailure instead of exiting", async () => {
+    process.env.TELEGRAM_BOT_TOKEN = "123456:TEST-synthetic-token";
+    const stub = stubClient();
+    stub.start.mockImplementation(() =>
+      Promise.reject(new Error("Call to 'getUpdates' failed! (401: Unauthorized)"))
+    );
+    const exit = vi.spyOn(process, "exit").mockImplementation(() => undefined as never);
+    const onFailure = vi.fn();
+    vi.resetModules();
+
+    try {
+      const bot = await import("./index");
+      expect(bot.startBot({ onFailure })).toBe(true);
+      stub.resolveAuth();
+      await vi.waitFor(() => expect(onFailure).toHaveBeenCalledTimes(1));
+      expect(onFailure.mock.calls[0]?.[0]).toBeInstanceOf(Error);
+      expect((onFailure.mock.calls[0]?.[0] as Error).message).toMatch(/401/);
+      expect(exit).not.toHaveBeenCalled();
+    } finally {
+      exit.mockRestore();
+      stub.restore();
+    }
+  });
 });

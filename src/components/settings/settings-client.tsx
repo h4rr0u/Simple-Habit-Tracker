@@ -497,6 +497,50 @@ function TelegramCard({
           </div>
         ) : null}
 
+        {connection?.state === "failedToStart" ? (
+          <div className="space-y-3">
+            <div className="flex items-center gap-2 text-sm">
+              <Badge variant="destructive">
+                {t("settings.telegram.failedToStart")}
+              </Badge>
+            </div>
+            {renderIdentity({ asLink: false })}
+            <p className="text-sm text-muted-foreground">
+              {t(
+                connection.failureKind === "auth"
+                  ? "settings.telegram.failedAuthCause"
+                  : "settings.telegram.failedOtherCause",
+              )}
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              {connection.failureKind === "auth" ? (
+                <>
+                  <Button onClick={startReplace}>
+                    {t("settings.telegram.replaceToken")}
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    onClick={() => setDeleteOpen(true)}
+                  >
+                    {t("settings.telegram.deleteConnection")}
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button onClick={restart}>{t("settings.telegram.restart")}</Button>
+                  {connectionActions}
+                </>
+              )}
+            </div>
+            {connection.failureKind !== "auth" ? (
+              <p className="text-xs text-muted-foreground">
+                {t("settings.telegram.failedOtherHint")}
+              </p>
+            ) : null}
+            {replacingToken ? tokenForm(replaceToken, cancelReplace) : null}
+          </div>
+        ) : null}
+
         {connection?.state === "awaitingBinding" ||
         connection?.state === "connected" ? (
           <div className="space-y-3">

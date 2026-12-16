@@ -153,4 +153,113 @@ describe("telegram connection state", () => {
       chatId: 555,
     });
   });
+
+  it("reports failedToStart with the auth cause from the runtime status", () => {
+    enterDesktop();
+    const token = "444:rejected-token";
+    writeFileSync(
+      join(dir, "config.json"),
+      JSON.stringify({
+        telegramBot: true,
+        telegramBotToken: token,
+        telegramBotUsername: "failed_bot",
+        telegramBotId: 444,
+      })
+    );
+    process.env.HABIT_DESKTOP_STARTUP_TELEGRAM = JSON.stringify({
+      telegramBot: true,
+      tokenHash: hashTelegramToken(token),
+    });
+    writeFileSync(
+      join(dir, "bot-status.json"),
+      JSON.stringify({ state: "failed", failureKind: "auth" })
+    );
+
+    const status = readTelegramConnectionStatus(555);
+    expect(status).toEqual({
+      state: "failedToStart",
+      failureKind: "auth",
+      botUsername: "failed_bot",
+      botId: 444,
+      chatId: 555,
+    });
+    expect(JSON.stringify(status)).not.toContain(token);
+  });
+
+  it("reports failedToStart with the non-auth cause from the runtime status", () => {
+    enterDesktop();
+    const token = "445:crashed-token";
+    writeFileSync(
+      join(dir, "config.json"),
+      JSON.stringify({
+        telegramBot: true,
+        telegramBotToken: token,
+        telegramBotUsername: "crashed_bot",
+        telegramBotId: 445,
+      })
+    );
+    process.env.HABIT_DESKTOP_STARTUP_TELEGRAM = JSON.stringify({
+      telegramBot: true,
+      tokenHash: hashTelegramToken(token),
+    });
+    writeFileSync(
+      join(dir, "bot-status.json"),
+      JSON.stringify({ state: "failed", failureKind: "other" })
+    );
+
+    expect(readTelegramConnectionStatus(null)).toEqual({
+      state: "failedToStart",
+      failureKind: "other",
+      botUsername: "crashed_bot",
+      botId: 445,
+      chatId: null,
+    });
+  });
+
+  it("keeps pendingRestart ahead of a stale runtime failure", () => {
+    enterDesktop();
+    writeFileSync(
+      join(dir, "config.json"),
+      JSON.stringify({
+        telegramBot: true,
+        telegramBotToken: "new-token",
+        telegramBotUsername: "my_bot",
+        telegramBotId: 7,
+      })
+    );
+    process.env.HABIT_DESKTOP_STARTUP_TELEGRAM = JSON.stringify({
+      telegramBot: false,
+      tokenHash: hashTelegramToken(null),
+    });
+    writeFileSync(
+      join(dir, "bot-status.json"),
+      JSON.stringify({ state: "failed", failureKind: "auth" })
+    );
+
+    expect(readTelegramConnectionStatus(null)?.state).toBe("pendingRestart");
+  });
+
+  it("ignores malformed runtime status data", () => {
+    enterDesktop();
+    const token = "446:running-token";
+    writeFileSync(
+      join(dir, "config.json"),
+      JSON.stringify({
+        telegramBot: true,
+        telegramBotToken: token,
+        telegramBotUsername: "running_bot",
+        telegramBotId: 446,
+      })
+    );
+    process.env.HABIT_DESKTOP_STARTUP_TELEGRAM = JSON.stringify({
+      telegramBot: true,
+      tokenHash: hashTelegramToken(token),
+    });
+    writeFileSync(
+      join(dir, "bot-status.json"),
+      JSON.stringify({ state: "failed", failureKind: "weird", token })
+    );
+
+    expect(readTelegramConnectionStatus(null)?.state).toBe("awaitingBinding");
+  });
 });

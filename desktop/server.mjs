@@ -27,6 +27,7 @@ import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { clearBotStatus, readBotStatus, writeBotStatus } from "./bot-status.mjs";
 import {
   buildChildEnv,
   createRedactor,
@@ -145,9 +146,13 @@ export async function startSupervisor({
 
   const telegram = readTelegramSettings(layout);
   const logger = createLogger(layout, [telegram.token]);
+  // A failure from a previous run must not leak into the new session before
+  // the bot has reported its own status.
+  clearBotStatus(layout.dataDir);
   const children = new Map();
   let shuttingDown = false;
   let finished = false;
+  let botFailureReported = false;
   // Kept separate from `shuttingDown` so a web failure still wins after a
   // graceful drain was already requested.
   let exitCode = 0;
@@ -193,6 +198,18 @@ export async function startSupervisor({
   };
 
   const reportBotFailure = () => {
+    if (botFailureReported) return;
+    botFailureReported = true;
+    const current = readBotStatus(layout.dataDir);
+    // The bot writes an explicit auth failure before exiting; only a crash or
+    // generic process failure has no failure status of its own.
+    if (!(current?.state === "failed" && current.failureKind === "auth")) {
+      try {
+        writeBotStatus(layout.dataDir, { state: "failed", failureKind: "other" });
+      } catch {
+        /* the bot-error signal still goes out even if the status write fails */
+      }
+    }
     logger.line("[supervisor]", "bot failed; web keeps running");
     stdout.write(`${BOT_ERROR_EVENT}\n`);
   };

@@ -1,9 +1,12 @@
 import {
   hashTelegramToken,
   isDesktopManaged,
+  readDesktopBotStatus,
   readDesktopConfig,
   readDesktopTelegramSnapshot,
   readDesktopTelegramToken,
+  type DesktopBotFailureKind,
+  type DesktopBotRuntimeStatus,
   type DesktopTelegramSnapshot,
 } from "@/lib/desktop-config";
 
@@ -21,7 +24,8 @@ export type TelegramConnectionState =
   | "savedTokenDisabled"
   | "pendingRestart"
   | "awaitingBinding"
-  | "connected";
+  | "connected"
+  | "failedToStart";
 
 /** Serializable projection sent to the settings card; never contains a token. */
 export interface TelegramConnectionStatus {
@@ -29,6 +33,8 @@ export interface TelegramConnectionStatus {
   botUsername: string | null;
   botId: number | null;
   chatId: number | null;
+  /** Present only for failedToStart: Telegram rejected the token vs other. */
+  failureKind?: DesktopBotFailureKind;
 }
 
 export function deriveTelegramConnectionStatus(input: {
@@ -39,6 +45,7 @@ export function deriveTelegramConnectionStatus(input: {
   botId: number | null;
   snapshot: DesktopTelegramSnapshot | null;
   chatId: number | null;
+  botStatus?: DesktopBotRuntimeStatus | null;
 }): TelegramConnectionStatus {
   const base = {
     botUsername: input.botUsername,
@@ -52,6 +59,13 @@ export function deriveTelegramConnectionStatus(input: {
   if (stale) return { state: "pendingRestart", ...base };
   if (!input.hasToken) return { state: "noToken", ...base };
   if (!input.telegramBot) return { state: "savedTokenDisabled", ...base };
+  if (input.botStatus?.state === "failed") {
+    return {
+      state: "failedToStart",
+      failureKind: input.botStatus.failureKind,
+      ...base,
+    };
+  }
   if (input.chatId !== null) return { state: "connected", ...base };
   return { state: "awaitingBinding", ...base };
 }
@@ -75,5 +89,6 @@ export function readTelegramConnectionStatus(
     botId: typeof config.telegramBotId === "number" ? config.telegramBotId : null,
     snapshot: readDesktopTelegramSnapshot(),
     chatId,
+    botStatus: readDesktopBotStatus(),
   });
 }

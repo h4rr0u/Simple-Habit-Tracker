@@ -48,7 +48,7 @@ and the Tauri CLI, which is launched with the Node 22 `node.exe`.
 The repo is treated as read-only except for generated, git-ignored folders:
 
 - `desktop/runtime/package/` — staged resources (`server.mjs`, `config.mjs`,
-  `app/` standalone server, `app/bot.mjs` unless `--fast`, `drizzle/`,
+  `bot-status.mjs`, `app/` standalone server, `app/bot.mjs` unless `--fast`, `drizzle/`,
   `Node-LICENSE.txt`).
 - `desktop/runtime/tauri.build.conf.json` — generated Tauri config passed with
   `--config`.
@@ -90,6 +90,7 @@ its tiny bootstrap page in `src-tauri/frontend/` and ships the server as
 | --- | --- |
 | `../desktop/runtime/package/server.mjs` | `resources/server.mjs` |
 | `../desktop/runtime/package/config.mjs` | `resources/config.mjs` |
+| `../desktop/runtime/package/bot-status.mjs` | `resources/bot-status.mjs` |
 | `../desktop/runtime/package/app` | `resources/app/` (`server.js`, `node_modules/`, `bot.mjs`) |
 | `../desktop/runtime/package/drizzle` | `resources/drizzle/` (`meta/_journal.json` required) |
 | `../desktop/runtime/package/Node-LICENSE.txt` | `resources/Node-LICENSE.txt` |
@@ -105,7 +106,7 @@ After `npm run desktop:build` / `npm run desktop:build:fast`:
 - Installer (intermediate): `src-tauri/target/release/bundle/nsis/` — exactly
   one `.exe`, expected well under 250 MB. Anything else fails `desktop:build`.
 - `dist/` — portable distribution: `Habit Tracker.exe` plus `resources/`
-  (`server.mjs`, `config.mjs`, `app/`, `drizzle/`, `Node-LICENSE.txt`).
+  (`server.mjs`, `config.mjs`, `bot-status.mjs`, `app/`, `drizzle/`, `Node-LICENSE.txt`).
 - `installer/` — the single `*_x64-setup.exe` copied from the NSIS bundle, plus
   (release builds only) `*_x64-setup.nsis.zip`, its `.sig` and `latest.json`.
 
@@ -137,7 +138,7 @@ Per-user NSIS install (`installMode: currentUser`), so no elevation:
 
 - Program: `%LOCALAPPDATA%\Habit Tracker\` — the exe and uninstaller sit at the
   top; all runtime files live under `resources/` (`server.mjs`, `config.mjs`,
-  `app/`, `drizzle/`, `Node-LICENSE.txt`). A previous install location is
+  `bot-status.mjs`, `app/`, `drizzle/`, `Node-LICENSE.txt`). A previous install location is
   restored by the NSIS template on upgrades.
 - Shortcut: Start menu, plus a desktop shortcut `Habit Tracker.lnk`
   (`NSIS_HOOK_POSTINSTALL` calls the template's own

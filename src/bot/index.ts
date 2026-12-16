@@ -570,7 +570,12 @@ let initialization: Promise<void> | null = null;
  * {@link waitForBotStart} before arming anything else (the desktop bot starts
  * its reminder cron only after that).
  */
-export function startBot(): boolean {
+export interface StartBotOptions {
+  /** Called instead of exiting when long polling fails after startup. */
+  onFailure?: (error: unknown) => void;
+}
+
+export function startBot(options: StartBotOptions = {}): boolean {
   if (!token) return false;
   if (initialization) return true;
 
@@ -596,6 +601,10 @@ export function startBot(): boolean {
       })
       .catch((error) => {
         console.error("[bot] long polling failed:", error);
+        if (options.onFailure) {
+          options.onFailure(error);
+          return;
+        }
         // The reminder cron keeps the loop alive, so exit explicitly.
         process.exit(1);
       });

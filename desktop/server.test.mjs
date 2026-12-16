@@ -84,15 +84,24 @@ const mark = (name) => {
 };
 mark("bot-start");
 const token = process.env.TELEGRAM_BOT_TOKEN || "";
+const dataDir = process.env.HABIT_DATA_DIR || "";
+const writeStatus = (status) => {
+  if (dataDir) writeFileSync(join(dataDir, "bot-status.json"), JSON.stringify(status));
+};
 writeFileSync(
   join(markers, "bot-env.json"),
   JSON.stringify({ runMigrations: process.env.RUN_MIGRATIONS, db: process.env.DATABASE_URL }),
 );
 process.stdout.write("bot boot " + token.slice(0, 9));
 process.stdout.write(token.slice(9) + " RUN_MIGRATIONS=" + process.env.RUN_MIGRATIONS + "\\n");
-if (process.env.HABIT_TEST_BOT_FAIL === "1") {
+if (process.env.HABIT_TEST_BOT_AUTH_FAIL === "1") {
+  writeStatus({ state: "failed", failureKind: "auth" });
+  setTimeout(() => process.exit(3), 120);
+} else if (process.env.HABIT_TEST_BOT_FAIL === "1") {
+  writeStatus({ state: "running" });
   setTimeout(() => process.exit(3), 120);
 } else {
+  writeStatus({ state: "running" });
   const stop = () => { mark("bot-exit"); process.exit(0); };
   process.on("message", (message) => { if (message === "shutdown") stop(); });
   process.on("SIGTERM", stop);
@@ -120,7 +129,7 @@ function freePort() {
 const delay = (ms) => new Promise((resolveDelay) => setTimeout(resolveDelay, ms));
 
 /** Spawns the real supervisor against a fixture resource directory. */
-async function launch({ telegram = false, decoy = false, mode = "ok" } = {}) {
+async function launch({ telegram = false, decoy = false, mode = "ok", authFail = false } = {}) {
   const resourceDir = makeFixture();
   const dataDir = nextDir("data");
   const markers = nextDir("markers");
@@ -145,6 +154,7 @@ async function launch({ telegram = false, decoy = false, mode = "ok" } = {}) {
       HABIT_TEST_MARKERS: markers,
       HABIT_TEST_DECOY: decoy ? "1" : "0",
       HABIT_TEST_BOT_FAIL: mode === "bot-fail" ? "1" : "0",
+      HABIT_TEST_BOT_AUTH_FAIL: authFail ? "1" : "0",
       TELEGRAM_BOT_TOKEN: "legacy-shell-token",
     },
     stdio: ["pipe", "pipe", "pipe"],
@@ -214,7 +224,7 @@ describe("supervisor with stubs", () => {
     return child;
   }
 
-  function harness({ telegram = false, ready = false, timeout = 100 } = {}) {
+  function harness({ telegram = false, ready = false, timeout = 100, preStatus = null } = {}) {
     const dataDir = nextDir("stub-data");
     mkdirSync(dataDir, { recursive: true });
     if (telegram) {
@@ -222,6 +232,9 @@ describe("supervisor with stubs", () => {
         join(dataDir, "config.json"),
         JSON.stringify({ ...DEFAULT_CONFIG, telegramBot: true, telegramBotToken: TOKEN }),
       );
+    }
+    if (preStatus) {
+      writeFileSync(join(dataDir, "bot-status.json"), JSON.stringify(preStatus));
     }
     const layout = resolveLayout({
       scriptFile: SERVER_MJS,
@@ -331,8 +344,73 @@ describe("supervisor with stubs", () => {
     assert.deepEqual(h.exits, []);
     assert.equal(supervisor.children.has("web"), true);
 
+    const statusRaw = readFileSync(join(h.layout.dataDir, "bot-status.json"), "utf8");
+    assert.deepEqual(JSON.parse(statusRaw), {
+      state: "failed",
+      failureKind: "other",
+    });
+    assert.equal(statusRaw.includes(TOKEN), false);
+    assert.equal(h.output.join("").includes(TOKEN), false);
+
     await supervisor.shutdown(0);
     assert.deepEqual(h.exits, [0]);
+  });
+
+  it("keeps an auth failure reported by the bot when it exits", async () => {
+    const h = harness({ telegram: true, ready: true });
+    const supervisor = await h.start;
+    await supervisor.ready();
+    await delay(20);
+
+    writeFileSync(
+      join(h.layout.dataDir, "bot-status.json"),
+      JSON.stringify({ state: "failed", failureKind: "auth" }),
+    );
+    h.bot().exitNow(1);
+
+    const statusRaw = readFileSync(join(h.layout.dataDir, "bot-status.json"), "utf8");
+    assert.deepEqual(JSON.parse(statusRaw), {
+      state: "failed",
+      failureKind: "auth",
+    });
+    assert.equal(statusRaw.includes(TOKEN), false);
+    assert.equal(h.output.join(""), `${BOT_EVENT}\n`);
+    assert.equal(supervisor.children.has("web"), true);
+
+    await supervisor.shutdown(0);
+    assert.deepEqual(h.exits, [0]);
+  });
+
+  it("emits one bot_error when a spawn error is followed by the child exit", async () => {
+    const h = harness({ telegram: true, ready: true });
+    const supervisor = await h.start;
+    await supervisor.ready();
+    await delay(20);
+
+    const bot = h.bot();
+    bot.emit("error", new Error("spawn failed"));
+    bot.exitNow(1);
+
+    assert.equal(h.output.join(""), `${BOT_EVENT}\n`);
+    assert.equal(supervisor.children.has("web"), true);
+    assert.deepEqual(
+      JSON.parse(readFileSync(join(h.layout.dataDir, "bot-status.json"), "utf8")),
+      { state: "failed", failureKind: "other" },
+    );
+
+    await supervisor.shutdown(0);
+    assert.deepEqual(h.exits, [0]);
+  });
+
+  it("clears a stale bot failure status when a new session starts", async () => {
+    const h = harness({
+      preStatus: { state: "failed", failureKind: "other" },
+    });
+    const supervisor = await h.start;
+
+    assert.equal(existsSync(join(h.layout.dataDir, "bot-status.json")), false);
+
+    await supervisor.shutdown(0);
   });
 
   it("stops both children on a chunked shutdown line", async () => {
@@ -440,6 +518,13 @@ describe("supervisor with a real fork", () => {
 
       const botEnv = JSON.parse(run.marker("bot-env.json"));
       assert.equal(botEnv.runMigrations, "0");
+      for (let attempt = 0; attempt < 100; attempt += 1) {
+        if (existsSync(join(run.dataDir, "bot-status.json"))) break;
+        await delay(50);
+      }
+      const runningStatusRaw = readFileSync(join(run.dataDir, "bot-status.json"), "utf8");
+      assert.deepEqual(JSON.parse(runningStatusRaw), { state: "running" });
+      assert.equal(runningStatusRaw.includes(TOKEN), false);
 
       run.child.stdin.write("shutdown\n");
       const code = await run.exited;
@@ -471,8 +556,47 @@ describe("supervisor with a real fork", () => {
       assert.equal(run.getStdout().split(BOT_EVENT).length - 1, 1);
       assert.equal(run.getStdout().trim(), BOT_EVENT);
 
+      const statusRaw = readFileSync(join(run.dataDir, "bot-status.json"), "utf8");
+      assert.deepEqual(JSON.parse(statusRaw), {
+        state: "failed",
+        failureKind: "other",
+      });
+      assert.equal(statusRaw.includes(TOKEN), false);
+      assert.equal(run.getStdout().includes(TOKEN), false);
+
       const response = await run.probe();
       assert.equal(response.status, 200);
+
+      run.child.stdin.write("shutdown\n");
+      const code = await run.exited;
+      assert.equal(code, 0);
+      assert.equal(run.log().includes(TOKEN), false);
+    } finally {
+      run.stop();
+    }
+  });
+
+  it("keeps an auth failure, logs one bot_error and leaves HTTP up", async () => {
+    const run = await launch({ telegram: true, authFail: true });
+    try {
+      assert.equal(await run.waitForReady(), true);
+      for (let attempt = 0; attempt < 100 && !run.getStdout().includes(BOT_EVENT); attempt += 1) {
+        await delay(50);
+      }
+      assert.equal(run.getStdout().split(BOT_EVENT).length - 1, 1);
+      assert.equal(run.getStdout().trim(), BOT_EVENT);
+
+      const statusRaw = readFileSync(join(run.dataDir, "bot-status.json"), "utf8");
+      assert.deepEqual(JSON.parse(statusRaw), {
+        state: "failed",
+        failureKind: "auth",
+      });
+      assert.equal(statusRaw.includes(TOKEN), false);
+      assert.equal(run.getStdout().includes(TOKEN), false);
+
+      const response = await run.probe();
+      assert.equal(response.status, 200);
+      assert.equal((await response.text()).includes(TOKEN), false);
 
       run.child.stdin.write("shutdown\n");
       const code = await run.exited;

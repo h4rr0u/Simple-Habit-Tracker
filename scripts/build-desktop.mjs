@@ -9,6 +9,7 @@
  *   desktop/runtime/package/
  *     server.mjs              supervisor (desktop/server.mjs)
  *     config.mjs              layout/config helpers (desktop/config.mjs)
+ *     bot-status.mjs          runtime status helpers (desktop/bot-status.mjs)
  *     app/server.js           Next standalone server + hierarchy
  *     app/bot.mjs             optional Telegram bundle (full build only)
  *     drizzle/                runtime migrations
@@ -376,7 +377,7 @@ async function stageRuntime({ workspace, standaloneDir, fast, node }) {
   rmSync(PACKAGE_DIR, { recursive: true, force: true });
   mkdirSync(PACKAGE_DIR, { recursive: true });
 
-  for (const file of ["server.mjs", "config.mjs"]) {
+  for (const file of ["server.mjs", "config.mjs", "bot-status.mjs"]) {
     copyFileSync(join(DESKTOP_DIR, file), join(PACKAGE_DIR, file));
   }
   cpSync(standaloneDir, join(PACKAGE_DIR, "app"), { recursive: true });
@@ -412,6 +413,7 @@ async function stageRuntime({ workspace, standaloneDir, fast, node }) {
 
   requireFile(join(PACKAGE_DIR, "server.mjs"));
   requireFile(join(PACKAGE_DIR, "config.mjs"));
+  requireFile(join(PACKAGE_DIR, "bot-status.mjs"));
   requireFile(join(PACKAGE_DIR, "app", "server.js"));
   requireFile(join(PACKAGE_DIR, "drizzle", "meta", "_journal.json"));
 
@@ -435,6 +437,7 @@ function writeTauriConfig({ noBundle }) {
   const resources = {
     "../desktop/runtime/package/server.mjs": "resources/server.mjs",
     "../desktop/runtime/package/config.mjs": "resources/config.mjs",
+    "../desktop/runtime/package/bot-status.mjs": "resources/bot-status.mjs",
     "../desktop/runtime/package/app": "resources/app",
     "../desktop/runtime/package/drizzle": "resources/drizzle",
   };
