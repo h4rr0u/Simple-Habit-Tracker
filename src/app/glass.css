@@ -6,7 +6,7 @@
    2. consumers — glass primitives (.glass-*) plus the `data-slot` skin that
       restyles shadcn surfaces without page-level edits.
 
-   Promoted from the validated "Bento Glass" prototype. Colours are tokens
+   Promoted from the validated "Bento Glass" design. Colours are tokens
    (oklch / color-mix), never hex — see docs/theming.md. */
 
 /* ------------------------------- tokens ------------------------------- */

@@ -125,6 +125,9 @@ freezes, Trophy + best streak).
       cold load and the desktop shell both boot through the splash. It is
       mounted in the root layout (as since v1.4.0), so there is one launch
       experience, no desktop-only gate.
-- [ ] Performance budget acceptance: is scroll/check-in smoothness on the
-      Owner's machine good enough with blur(24px) panels, or do hero tiles
-      need precomposed opaque fallbacks? — Owner verifies in the manual pass.
+- [x] Performance budget acceptance: the decision is to keep the
+      `blur(24px)` glass panels and add no precomposed opaque hero fallbacks.
+      Blur is limited to the glass primitives, sidebar, floating dialog/select
+      surfaces and splash tile; `prefers-reduced-motion` already degrades every
+      one of them to an opaque surface. The Owner confirms scroll/check-in
+      smoothness on their machine in the ticket-06 manual pass.

@@ -402,3 +402,39 @@
   `tsc --noEmit`, `npm run lint`, `npm test` (18 files / 248 tests) and
   `npm run build` were green after the removals.
 
+- **Liquid Glass UI** — The app adopted the validated "Bento Glass" variant A
+  as its production skin. `src/app/glass.css` is the single global layer
+  (loaded after `globals.css`): glass primitives (`glass-panel`,
+  `glass-panel-strong`, `glass-panel-done`, `glass-chip`), a `data-slot` skin
+  for shadcn cards/buttons/dialogs/selects, and light/dark tokens. The light
+  theme uses a toned cool-grey canvas (`oklch(0.895 0.012 255)`), lighter
+  translucent tiles, white edge highlights and ambient shadows; dark keeps
+  foreground-mixed shadows. The dashboard is a bento of glass tiles: spring
+  progress-ring hero, two `size-16` stat circles (freezes, best streak) and
+  capsule habit rows in a responsive 2-column grid, with the existing
+  `HabitCheckinControl` and optimistic mirror untouched. The sidebar rail is
+  glass with 3rem square nav buttons, hover lift and a `data-active` pill
+  (collapsed icon mode still usable). The splash screen is mounted in the root
+  layout (web and desktop), hides the app with `glass-splash-veil` through the
+  intro and hands over to the app with a blur/fade; its phase machine is
+  `src/lib/splash-phase.ts` (`intro → content-exit → reveal → gone`,
+  2.15/2.35/3.05 s, reduced motion short-circuits to `gone`). The app/installer
+  icon is generated from `src-tauri/icons/icon.svg` by
+  `scripts/build-ico.mjs` (PNG set, multi-size ICO, favicon parity); NSIS
+  `installerIcon` points at it. Ticket 06 removed the throwaway
+  `src/components/prototype/` exploration and moved every spring into
+  `src/lib/motion.ts` (`CARD_SPRING`, `DIALOG_SPRING`, `PAGE_TRANSITION`,
+  `RING_SPRING`, `POP_SPRING`, `SPLASH_RISE_SPRING`,
+  `SPLASH_LETTER_SPRING`, `SPLASH_REVEAL_TRANSITION`,
+  `SPLASH_CONTENT_EXIT_TRANSITION`, `DIALOG_OVERLAY_TRANSITION`,
+  `GLOW_TRANSITION`). The prototype entrance became `useGlassMotion()` in
+  `src/lib/glass-motion.ts`, built on the hydration-safe reduced-motion hook so
+  server and first client render match. Select content now opens with
+  `DIALOG_SPRING` through a motion wrapper, and the completion glow/dialog/
+  checkbox/check-in icon consume the same presets. Reduced motion was checked
+  with Chromium's forced preference: splash is absent on load, glass panels and
+  select content compute `backdrop-filter: none` and opaque backgrounds, and
+  select content renders at final opacity/transform immediately. Tests:
+  `src/app/motion-polish-contract.test.ts` plus the existing glass, dashboard,
+  sidebar, splash-phase and icon-pipeline contracts.
+

@@ -6,6 +6,8 @@ import { motion, useReducedMotion } from "framer-motion"
 import { Checkbox as CheckboxPrimitive } from "radix-ui"
 import { CheckIcon } from "lucide-react"
 
+import { POP_SPRING } from "@/lib/motion"
+
 function Checkbox({
   className,
   ...props
@@ -32,7 +34,7 @@ function Checkbox({
           transition={
             reduceMotion
               ? { duration: 0 }
-              : { type: "spring", stiffness: 520, damping: 24 }
+              : POP_SPRING
           }
         >
           <CheckIcon className="size-3.5" />

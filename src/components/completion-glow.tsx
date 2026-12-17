@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 
+import { GLOW_TRANSITION } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 /**
@@ -62,7 +63,7 @@ export function CompletionGlow({ active, className }: CompletionGlowProps) {
       }}
       initial={{ opacity: 0, scale: 0.99 }}
       animate={{ opacity: [0, 0.9, 0], scale: [0.99, 1.01, 1.02] }}
-      transition={{ duration: 0.8, times: [0, 0.25, 1], ease: "easeOut" }}
+      transition={GLOW_TRANSITION}
       onAnimationComplete={() => {
         if (mounted.current) {
           setCelebrating(false);

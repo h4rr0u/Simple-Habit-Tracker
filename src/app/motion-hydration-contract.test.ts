@@ -35,7 +35,7 @@ describe("reduced-motion hydration contract", () => {
   it.each(serverRenderedMotion)("defers the preference until after hydration in %s", (file) => {
     const source = read(file);
 
-    expect(source).toContain("useHydrationSafeReducedMotion");
+    expect(source).toMatch(/useHydrationSafeReducedMotion|useGlassMotion/);
     expect(source).not.toContain("useReducedMotion(");
   });
 });

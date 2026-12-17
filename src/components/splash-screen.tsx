@@ -9,9 +9,15 @@ import {
   scheduleSplash,
   type SplashPhase,
 } from "@/lib/splash-phase";
+import {
+  SPLASH_CONTENT_EXIT_TRANSITION,
+  SPLASH_LETTER_SPRING,
+  SPLASH_REVEAL_TRANSITION,
+  SPLASH_RISE_SPRING,
+} from "@/lib/motion";
 
 /**
- * PROTOTYPE (throwaway) — Apple-style liquid-glass launch splash.
+ * Apple-style liquid-glass launch splash.
  *
  * The app is mounted underneath but visually hidden: the overlay starts as a
  * solid dark pane (opaque, unblurred), so the user never sees a loaded app
@@ -32,14 +38,6 @@ import {
  * Reduced motion: the splash is skipped in an effect (never on first render,
  * so server and client markup match).
  */
-
-/** Spring used by the glass tile on its way up. */
-const RISE_SPRING = {
-  type: "spring",
-  stiffness: 210,
-  damping: 21,
-  mass: 0.9,
-} as const;
 
 /** Liquid squash-and-stretch played once the tile lands. */
 const WOBBLE = {
@@ -65,9 +63,7 @@ function Letter({ char, index }: { char: string; index: number }) {
       animate={{ y: 0, opacity: 1 }}
       transition={{
         delay: LETTERS_BASE_DELAY + index * LETTER_STEP,
-        type: "spring",
-        stiffness: 320,
-        damping: 24,
+        ...SPLASH_LETTER_SPRING,
       }}
     >
       {char}
@@ -109,11 +105,7 @@ export function SplashScreen() {
           initial={{ opacity: 1 }}
           animate={phase === "reveal" ? { opacity: [1, 1, 0] } : { opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{
-            duration: 0.7,
-            times: [0, 0.2, 1],
-            ease: "easeInOut",
-          }}
+          transition={SPLASH_REVEAL_TRANSITION}
         />
       </AnimatePresence>
 
@@ -140,7 +132,7 @@ export function SplashScreen() {
             key="content"
             className="absolute inset-0 grid place-items-center"
             exit={{ opacity: 0, scale: 0.94, filter: "blur(10px)" }}
-            transition={{ duration: 0.3, ease: "easeIn" }}
+            transition={SPLASH_CONTENT_EXIT_TRANSITION}
           >
             <div className="relative flex flex-col items-center">
               <motion.div
@@ -148,7 +140,7 @@ export function SplashScreen() {
                 initial={{ y: "58vh" }}
                 animate={{ y: 0, scaleX: WOBBLE.scaleX, scaleY: WOBBLE.scaleY }}
                 transition={{
-                  y: RISE_SPRING,
+                  y: SPLASH_RISE_SPRING,
                   scaleX: { delay: 0.7, duration: 0.55, ease: "easeInOut" },
                   scaleY: { delay: 0.7, duration: 0.55, ease: "easeInOut" },
                 }}

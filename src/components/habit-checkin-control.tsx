@@ -18,6 +18,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { translateActionError } from "@/lib/action-error";
 import { isHabitDayComplete } from "@/lib/habit-target";
+import { POP_SPRING } from "@/lib/motion";
 import { useHydrationSafeReducedMotion } from "@/lib/use-reduced-motion";
 import { cn } from "@/lib/utils";
 import type { Checkin, Habit } from "@/db/schema";
@@ -315,7 +316,7 @@ export function HabitCheckinControl({
           transition={
             reduceMotion
               ? { duration: 0 }
-              : { type: "spring", stiffness: 480, damping: 22 }
+              : POP_SPRING
           }
         >
           {complete ? (

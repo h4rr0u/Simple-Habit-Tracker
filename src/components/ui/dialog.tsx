@@ -12,7 +12,7 @@ import { Dialog as DialogPrimitive } from "radix-ui"
 
 import { Button } from "@/components/ui/button"
 import { useLanguage } from "@/components/language-provider"
-import { DIALOG_SPRING } from "@/lib/motion"
+import { DIALOG_OVERLAY_TRANSITION, DIALOG_SPRING } from "@/lib/motion"
 import { XIcon } from "lucide-react"
 
 /**
@@ -115,7 +115,7 @@ function DialogAnimatedOverlay({ reduceMotion }: { reduceMotion: boolean }) {
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        transition={{ duration: reduceMotion ? 0 : 0.18, ease: "easeOut" }}
+        transition={reduceMotion ? { duration: 0 } : DIALOG_OVERLAY_TRANSITION}
         style={isPresent ? undefined : { pointerEvents: "none" }}
       />
     </DialogOverlay>
