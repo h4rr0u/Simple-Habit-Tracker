@@ -70,6 +70,8 @@
   "dashboard.progress": "Прогресс дня",
   "dashboard.completed": "{done} / {total} выполнено",
   "dashboard.freezes": "Заморозки",
+  "dashboard.bestStreak": "Лучшая серия",
+  "dashboard.streak": "Серия",
   "dashboard.freezesDesc": "По всем активным привычкам. Следующее начисление: 1-го числа следующего месяца.",
   "dashboard.freezesAvailable": "доступно (макс. 2 на привычку, +1 в месяц)",
   "dashboard.topStreaks": "Лучшие серии",

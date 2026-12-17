@@ -70,6 +70,8 @@
   "dashboard.progress": "Day progress",
   "dashboard.completed": "{done} / {total} completed",
   "dashboard.freezes": "Freezes",
+  "dashboard.bestStreak": "Best streak",
+  "dashboard.streak": "Streak",
   "dashboard.freezesDesc": "Across all active habits. Next accrual: the 1st of next month.",
   "dashboard.freezesAvailable": "available (max 2 per habit, +1 monthly)",
   "dashboard.topStreaks": "Top streaks",

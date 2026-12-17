@@ -16,21 +16,17 @@ import { HabitCheckinControl } from "@/components/habit-checkin-control";
 import { useLanguage } from "@/components/language-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { summarizeDashboard } from "@/lib/dashboard-summary";
 import { formatSchedule, getHabitIcon, getLabelBadgeClass } from "@/lib/habit-ui";
 import { isHabitDayComplete } from "@/lib/habit-target";
+import { CARD_SPRING } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { Checkin, Habit } from "@/db/schema";
 
 /**
- * Dashboard client shell: today list with animated check-off, day progress
- * ring (inline SVG, no charting library), freeze bank card and top-3 streaks.
+ * Dashboard client shell: the validated "Bento Glass" variant A — a hero glass
+ * tile with the day progress ring and two glass stat circles, plus today's
+ * habits as glass capsules in a 2-column grid with animated check-off.
  */
 
 /** Radius of the progress ring inside its 200×200 viewBox. */
@@ -82,10 +78,7 @@ export function DashboardClient({
     );
   };
 
-  const localDone = items.filter((i) => i.done).length;
-  const localProgress = items.length === 0 ? 0 : localDone / items.length;
-
-  const progressPercent = Math.round(localProgress * 100);
+  const summary = summarizeDashboard(items, topStreaks);
 
   const reduceMotion = useReducedMotion();
   // Spring-driven ring: the circle eases to the new offset while the label
@@ -94,12 +87,12 @@ export function DashboardClient({
   const [displayPercent, setDisplayPercent] = useState(0);
 
   useEffect(() => {
-    ringProgress.set(localProgress);
+    ringProgress.set(summary.progress);
     if (reduceMotion) {
-      ringProgress.jump(localProgress);
-      setDisplayPercent(progressPercent);
+      ringProgress.jump(summary.progress);
+      setDisplayPercent(summary.percent);
     }
-  }, [localProgress, progressPercent, reduceMotion, ringProgress]);
+  }, [summary.progress, summary.percent, reduceMotion, ringProgress]);
 
   useMotionValueEvent(ringProgress, "change", (value) => {
     if (reduceMotion) return;
@@ -110,162 +103,243 @@ export function DashboardClient({
   const todayDescription =
     totalHabits === 0
       ? t("dashboard.createToStart")
-      : items.length === 0
+      : summary.total === 0
         ? t("dashboard.noDue")
-        : t("dashboard.doneOf", { done: localDone, total: items.length });
+        : t("dashboard.doneOf", { done: summary.done, total: summary.total });
+
+  // Reduce motion turns every entrance into a plain state change.
+  const entrance = { opacity: 1, y: 0, scale: 1 };
+  const hidden = reduceMotion
+    ? { opacity: 0 }
+    : { opacity: 0, y: 16, scale: 0.98 };
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">{t("dashboard.title")}</h1>
-        <p className="text-muted-foreground">{t("dashboard.subtitle")}</p>
-      </div>
+    <div className="space-y-3">
+      {/* Hero tile: the day ring plus two stat circles */}
+      <motion.div
+        initial={hidden}
+        animate={entrance}
+        transition={reduceMotion ? { duration: 0 } : CARD_SPRING}
+        whileHover={reduceMotion ? undefined : { y: -2 }}
+        className="glass-panel flex flex-col items-center gap-6 rounded-3xl p-6 sm:flex-row sm:gap-8 sm:p-8"
+      >
+        <div className="relative size-44 shrink-0">
+          <svg
+            viewBox="0 0 200 200"
+            className="size-full -rotate-90"
+            role="img"
+            aria-label={t("dashboard.progress")}
+          >
+            <defs>
+              <linearGradient id="dayProgressGradient" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="var(--chart-1)" />
+                <stop offset="100%" stopColor="var(--chart-3)" />
+              </linearGradient>
+            </defs>
+            {/* Track */}
+            <circle
+              cx="100"
+              cy="100"
+              r={RING_RADIUS}
+              fill="none"
+              stroke="var(--muted)"
+              strokeWidth="22"
+            />
+            {/* Progress */}
+            <motion.circle
+              cx="100"
+              cy="100"
+              r={RING_RADIUS}
+              fill="none"
+              stroke="url(#dayProgressGradient)"
+              strokeWidth="22"
+              strokeLinecap={summary.progress > 0 ? "round" : "butt"}
+              strokeDasharray={RING_CIRCUMFERENCE}
+              initial={{ strokeDashoffset: RING_CIRCUMFERENCE }}
+              animate={{
+                strokeDashoffset: RING_CIRCUMFERENCE * (1 - summary.progress),
+              }}
+              transition={
+                reduceMotion
+                  ? { duration: 0 }
+                  : { type: "spring", stiffness: 60, damping: 18 }
+              }
+            />
+          </svg>
+          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+            <span className="text-4xl font-bold tabular-nums">{displayPercent}%</span>
+            <span className="text-xs text-muted-foreground">
+              {summary.done}/{summary.total}
+            </span>
+          </div>
+        </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        {/* Today list */}
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle>{t("dashboard.today")}</CardTitle>
-            <CardDescription>{todayDescription}</CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-2">
-            <AnimatePresence initial={false}>
-              {items.length === 0 && (
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  className="flex flex-col items-center gap-3 py-8 text-center"
-                >
-                  <p className="text-sm text-muted-foreground">
-                    {totalHabits === 0
-                      ? t("dashboard.emptyNoHabits")
-                      : t("dashboard.emptyRest")}
-                  </p>
-                  {totalHabits === 0 && (
-                    <Button asChild size="sm">
-                      <Link href="/habits">
-                        <Plus data-icon="inline-start" />
-                        {t("dashboard.createFirst")}
-                      </Link>
-                    </Button>
-                  )}
-                </motion.div>
+        <div className="min-w-0 flex-1 text-center sm:text-left">
+          <h1 className="text-3xl font-bold tracking-tight">{t("dashboard.title")}</h1>
+          <p className="mt-1 text-muted-foreground">{todayDescription}</p>
+          <div className="mt-4 flex flex-wrap justify-center gap-3 sm:justify-start">
+            <div
+              className="glass-panel glass-panel-strong flex size-16 flex-col items-center justify-center gap-0.5 rounded-full"
+              title={t("dashboard.freezes")}
+            >
+              <Snowflake className="size-4 text-sky-400" />
+              <span className="text-xs font-semibold tabular-nums">{totalFreezes}</span>
+            </div>
+            <div
+              className="glass-panel glass-panel-strong flex size-16 flex-col items-center justify-center gap-0.5 rounded-full"
+              title={t("dashboard.bestStreak")}
+            >
+              <Trophy className="size-4 text-amber-400" />
+              <span className="text-xs font-semibold tabular-nums">
+                {summary.bestStreak}
+              </span>
+            </div>
+          </div>
+        </div>
+      </motion.div>
+
+      {/* Today's habits as glass capsules in a 2-column bento grid */}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <AnimatePresence initial={false}>
+          {items.length === 0 && (
+            <motion.div
+              key="empty"
+              layout
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="glass-panel flex flex-col items-center gap-3 rounded-3xl p-10 text-center sm:col-span-2"
+            >
+              <p className="text-sm text-muted-foreground">
+                {totalHabits === 0
+                  ? t("dashboard.emptyNoHabits")
+                  : t("dashboard.emptyRest")}
+              </p>
+              {totalHabits === 0 && (
+                <Button asChild size="sm">
+                  <Link href="/habits">
+                    <Plus data-icon="inline-start" />
+                    {t("dashboard.createFirst")}
+                  </Link>
+                </Button>
               )}
-              {items.map((item) => {
-                const Icon = getHabitIcon(item.habit.icon);
-                const isDone = item.done;
-                const isSlipped = item.habit.type === "negative" && item.todayCheckin != null;
-                const quantTarget =
-                  item.habit.type === "quantitative" && item.habit.targetValue != null
-                    ? item.habit.targetValue
-                    : null;
-                const quantValue = Math.max(0, item.todayCheckin?.value ?? 0);
-                const progressPct =
-                  quantTarget != null && quantTarget > 0
-                    ? Math.min(100, Math.round((quantValue / quantTarget) * 100))
-                    : 0;
-                return (
-                  <motion.div
-                    key={item.habit.id}
-                    layout
-                    initial={{ opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0 }}
-                    whileHover={reduceMotion ? undefined : { y: -2 }}
-                    whileTap={reduceMotion ? undefined : { scale: 0.995 }}
-                    transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                    className={cn(
-                      "relative flex items-center gap-3 rounded-lg border p-3 transition-colors",
-                      isDone &&
-                        item.habit.type !== "negative" &&
-                        "border-success/40 bg-success/5",
-                      isSlipped && "border-destructive/30 bg-destructive/5"
-                    )}
-                  >
-                    <CompletionGlow
-                      active={isDone && item.habit.type !== "negative"}
-                      className="rounded-lg"
-                    />
-                    <Icon className="size-4 shrink-0" style={{ color: item.habit.color }} />
-                    <div className="min-w-0 flex-1">
-                      <p
-                        className={cn(
-                          "truncate text-sm font-medium",
-                          isDone && item.habit.type !== "negative" && "text-muted-foreground line-through"
-                        )}
-                      >
-                        {item.habit.name}
-                      </p>
-                      <p className="truncate text-xs text-muted-foreground">
-                        {formatSchedule(item.habit.schedule as never, t)}
-                        {item.habit.type === "negative" ? t("dashboard.avoid") : ""}
-                      </p>
-                      {(item.habit.category ||
-                        (item.habit.tags?.length ?? 0) > 0) && (
-                        <div className="mt-1 flex flex-wrap gap-1">
-                          {item.habit.category && (
-                            <Badge
-                              variant="outline"
-                              className={cn(
-                                "max-w-full truncate",
-                                getLabelBadgeClass(item.habit.category)
-                              )}
-                            >
-                              {item.habit.category}
-                            </Badge>
-                          )}
-                          {(item.habit.tags ?? []).map((tag) => (
-                            <Badge
-                              key={tag}
-                              variant="outline"
-                              className={cn(
-                                "max-w-full truncate",
-                                getLabelBadgeClass(tag)
-                              )}
-                            >
-                              #{tag}
-                            </Badge>
-                          ))}
-                        </div>
+            </motion.div>
+          )}
+          {items.map((item) => {
+            const Icon = getHabitIcon(item.habit.icon);
+            const isDone = item.done;
+            const isSlipped = item.habit.type === "negative" && item.todayCheckin != null;
+            const quantTarget =
+              item.habit.type === "quantitative" && item.habit.targetValue != null
+                ? item.habit.targetValue
+                : null;
+            const quantValue = Math.max(0, item.todayCheckin?.value ?? 0);
+            const progressPct =
+              quantTarget != null && quantTarget > 0
+                ? Math.min(100, Math.round((quantValue / quantTarget) * 100))
+                : 0;
+            return (
+              <motion.div
+                key={item.habit.id}
+                layout
+                initial={hidden}
+                animate={entrance}
+                exit={{ opacity: 0 }}
+                whileHover={reduceMotion ? undefined : { y: -3, scale: 1.01 }}
+                whileTap={reduceMotion ? undefined : { scale: 0.99 }}
+                transition={reduceMotion ? { duration: 0 } : CARD_SPRING}
+                className="min-w-0"
+              >
+                <div
+                  className={cn(
+                    "glass-panel flex h-full items-center gap-3 rounded-full px-4 py-3 sm:px-5 sm:py-4",
+                    isDone &&
+                      item.habit.type !== "negative" &&
+                      "glass-panel-strong glass-panel-done",
+                    isSlipped && "opacity-70"
+                  )}
+                >
+                  <CompletionGlow
+                    active={isDone && item.habit.type !== "negative"}
+                    className="rounded-full"
+                  />
+                  <div className="glass-panel glass-panel-strong flex size-10 shrink-0 items-center justify-center rounded-full">
+                    <Icon className="size-4" style={{ color: item.habit.color }} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p
+                      className={cn(
+                        "truncate text-sm font-semibold",
+                        isDone &&
+                          item.habit.type !== "negative" &&
+                          "text-muted-foreground line-through"
                       )}
-                      {quantTarget != null && quantTarget > 0 && (
-                        <>
-                          <p
+                    >
+                      {item.habit.name}
+                    </p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {formatSchedule(item.habit.schedule as never, t)}
+                      {item.habit.type === "negative" ? t("dashboard.avoid") : ""}
+                    </p>
+                    {(item.habit.category || (item.habit.tags?.length ?? 0) > 0) && (
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        {item.habit.category && (
+                          <Badge
+                            variant="outline"
                             className={cn(
-                              "mt-0.5 text-xs font-medium tabular-nums",
-                              isDone
-                                ? "text-success"
-                                : "text-muted-foreground"
+                              "max-w-full truncate",
+                              getLabelBadgeClass(item.habit.category)
                             )}
                           >
-                            {quantValue}/{quantTarget}
-                            {item.habit.unit ? ` ${item.habit.unit}` : ""}
-                            {isDone ? t("dashboard.goalReached") : ""}
-                          </p>
-                          <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-muted">
-                            <div
-                              className={cn(
-                                "h-full rounded-full transition-all",
-                                isDone && "bg-success"
-                              )}
-                              style={{
-                                width: `${progressPct}%`,
-                                background: isDone ? undefined : item.habit.color,
-                              }}
-                            />
-                          </div>
-                        </>
-                      )}
-                    </div>
-                    <Badge variant="secondary" className="gap-1">
-                      <Flame className="size-3 text-orange-400" />
-                      {item.streak}
-                    </Badge>
-                    <Badge variant="outline" className="gap-1" title={t("dashboard.freezes")}>
-                      <Snowflake className="size-3 text-sky-400" />
-                      {item.habit.freezeBank}
-                    </Badge>
+                            {item.habit.category}
+                          </Badge>
+                        )}
+                        {(item.habit.tags ?? []).map((tag) => (
+                          <Badge
+                            key={tag}
+                            variant="outline"
+                            className={cn("max-w-full truncate", getLabelBadgeClass(tag))}
+                          >
+                            #{tag}
+                          </Badge>
+                        ))}
+                      </div>
+                    )}
+                    {quantTarget != null && quantTarget > 0 && (
+                      <>
+                        <p
+                          className={cn(
+                            "mt-0.5 text-xs font-medium tabular-nums",
+                            isDone ? "text-success" : "text-muted-foreground"
+                          )}
+                        >
+                          {quantValue}/{quantTarget}
+                          {item.habit.unit ? ` ${item.habit.unit}` : ""}
+                          {isDone ? t("dashboard.goalReached") : ""}
+                        </p>
+                        <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-muted">
+                          <div
+                            className={cn(
+                              "h-full rounded-full transition-all",
+                              isDone && "bg-success"
+                            )}
+                            style={{
+                              width: `${progressPct}%`,
+                              background: isDone ? undefined : item.habit.color,
+                            }}
+                          />
+                        </div>
+                      </>
+                    )}
+                  </div>
+                  <span
+                    className="glass-chip shrink-0"
+                    title={t("dashboard.streak")}
+                  >
+                    <Flame className="size-3 text-orange-400" />
+                    {item.streak}
+                  </span>
+                  <div className="shrink-0">
                     <HabitCheckinControl
                       habit={item.habit}
                       today={today}
@@ -273,122 +347,12 @@ export function DashboardClient({
                       variant="dashboard"
                       onChanged={(checkin) => applyResult(item.habit.id, checkin)}
                     />
-                  </motion.div>
-                );
-              })}
-            </AnimatePresence>
-          </CardContent>
-        </Card>
-
-        {/* Progress ring */}
-        <Card>
-          <CardHeader>
-            <CardTitle>{t("dashboard.progress")}</CardTitle>
-            <CardDescription>
-              {t("dashboard.completed", { done: localDone, total: items.length })}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="relative mx-auto h-48 w-48">
-              <svg
-                viewBox="0 0 200 200"
-                className="size-full -rotate-90"
-                role="img"
-                aria-label={t("dashboard.progress")}
-              >
-                <defs>
-                  <linearGradient id="dayProgressGradient" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0%" stopColor="var(--chart-1)" />
-                    <stop offset="55%" stopColor="var(--chart-2)" />
-                    <stop offset="100%" stopColor="var(--chart-3)" />
-                  </linearGradient>
-                </defs>
-                {/* Track */}
-                <circle
-                  cx="100"
-                  cy="100"
-                  r={RING_RADIUS}
-                  fill="none"
-                  stroke="var(--muted)"
-                  strokeWidth="30"
-                />
-                {/* Progress */}
-                <motion.circle
-                  cx="100"
-                  cy="100"
-                  r={RING_RADIUS}
-                  fill="none"
-                  stroke="url(#dayProgressGradient)"
-                  strokeWidth="30"
-                  strokeLinecap={localProgress > 0 ? "round" : "butt"}
-                  strokeDasharray={RING_CIRCUMFERENCE}
-                  initial={{ strokeDashoffset: RING_CIRCUMFERENCE }}
-                  animate={{
-                    strokeDashoffset: RING_CIRCUMFERENCE * (1 - localProgress),
-                  }}
-                  transition={
-                    reduceMotion
-                      ? { duration: 0 }
-                      : { duration: 0.7, ease: "easeOut" }
-                  }
-                />
-              </svg>
-              <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                <p className="text-3xl font-bold tabular-nums">{displayPercent}%</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        {/* Freezes */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Snowflake className="size-4 text-sky-400" />
-              {t("dashboard.freezes")}
-            </CardTitle>
-            <CardDescription>{t("dashboard.freezesDesc")}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <p className="text-3xl font-bold tabular-nums">{totalFreezes}</p>
-            <p className="text-sm text-muted-foreground">
-              {t("dashboard.freezesAvailable")}
-            </p>
-          </CardContent>
-        </Card>
-
-        {/* Top streaks */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Trophy className="size-4 text-amber-400" />
-              {t("dashboard.topStreaks")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-2">
-            {topStreaks.length === 0 && (
-              <p className="text-sm text-muted-foreground">{t("dashboard.noHabits")}</p>
-            )}
-            {topStreaks.map(({ habit, streak }, index) => {
-              const Icon = getHabitIcon(habit.icon);
-              return (
-                <div key={habit.id} className="flex items-center gap-2">
-                  <span className="w-5 text-sm font-semibold text-muted-foreground">
-                    {index + 1}.
-                  </span>
-                  <Icon className="size-4" style={{ color: habit.color }} />
-                  <span className="flex-1 truncate text-sm">{habit.name}</span>
-                  <Badge variant="secondary" className="gap-1">
-                    <Flame className="size-3 text-orange-400" />
-                    {streak}
-                  </Badge>
+                  </div>
                 </div>
-              );
-            })}
-          </CardContent>
-        </Card>
+              </motion.div>
+            );
+          })}
+        </AnimatePresence>
       </div>
     </div>
   );
