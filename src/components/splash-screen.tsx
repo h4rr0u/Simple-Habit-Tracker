@@ -4,52 +4,57 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Check } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import {
+  INITIAL_SPLASH_PHASE,
+  scheduleSplash,
+  type SplashPhase,
+} from "@/lib/splash-phase";
+
 /**
- * Launch splash shown once per full page load.
+ * PROTOTYPE (throwaway) — Apple-style liquid-glass launch splash.
  *
- * Choreography (≈2 s of motion, then a layered dissolve: content melts in
- * 0.45 s, backdrop fades in 0.6 s):
- *   0.00–0.62  brand tile springs up from below the viewport
- *   0.62–1.17  jelly squash-and-stretch as the tile lands
- *   1.00–1.50  white check drops in, overshoots past the bottom
- *              border and settles back into the centre
- *   1.15–2.05  "Habit Tracker" letters settle in below the tile
- *   2.15–2.75  content blurs/scales away first, backdrop fades out,
- *              revealing the app underneath
+ * The app is mounted underneath but visually hidden: the overlay starts as a
+ * solid dark pane (opaque, unblurred), so the user never sees a loaded app
+ * behind the intro. Then:
  *
- * Reduced motion: the splash is skipped entirely and the interface
- * appears immediately.
+ *   0.00–0.70  glass tile springs up from the bottom of the dark pane
+ *   0.70–1.25  liquid squash-and-stretch as the tile lands
+ *   1.00–1.50  white check drops in and settles
+ *   1.35–1.95  wordmark letters settle in
+ *   2.15–2.35  intro content (tile + wordmark) dissolves first
+ *   2.35–3.05  the veil drops and the pane turns into glass: it fades over a
+ *              blur of the app, so the app is revealed as if WAKING INTO
+ *              FOCUS — dark → blurred → sharp
+ *
+ * `glass-splash-veil` on <body> keeps the real app invisible while the intro
+ * is up (no peeking); it is removed when the reveal starts, so the fading pane
+ * always has the app underneath instead of an empty canvas.
+ * Reduced motion: the splash is skipped in an effect (never on first render,
+ * so server and client markup match).
  */
 
-/** When the overlay starts dissolving (ms). */
-const EXIT_AT = 2150;
-
-/** Spring used by the tile on its way up from the bottom of the window. */
+/** Spring used by the glass tile on its way up. */
 const RISE_SPRING = {
   type: "spring",
-  stiffness: 230,
-  damping: 22,
+  stiffness: 210,
+  damping: 21,
   mass: 0.9,
 } as const;
 
-/** Jelly squash-and-stretch played once the tile lands (per-axis keyframes). */
+/** Liquid squash-and-stretch played once the tile lands. */
 const WOBBLE = {
-  scaleX: [1, 1.14, 0.96, 1.02, 1],
-  scaleY: [1, 0.88, 1.05, 0.98, 1],
+  scaleX: [1, 1.12, 0.96, 1.02, 1],
+  scaleY: [1, 0.9, 1.05, 0.98, 1],
 };
 
-/** The word under the tile, one staggered span per character. */
 const WORDMARK = "Habit Tracker";
-
-/** First letter enters from the bottom, the next from the top, and so on. */
 const LETTER_STEP = 0.05;
-const LETTERS_BASE_DELAY = 1.15;
+const LETTERS_BASE_DELAY = 1.35;
 
-/** Burst particles: angle around the tile and flight distance in px. */
-const PARTICLES = Array.from({ length: 10 }, (_, i) => {
-  const angle = (i / 10) * Math.PI * 2 + 0.3;
-  const distance = 52 + (i % 4) * 12;
-  return { angle, distance, size: 4 + (i % 3) * 2, delay: 0.62 + (i % 4) * 0.03 };
+const PARTICLES = Array.from({ length: 8 }, (_, i) => {
+  const angle = (i / 8) * Math.PI * 2 + 0.4;
+  const distance = 46 + (i % 3) * 10;
+  return { angle, distance, size: 4 + (i % 3) * 2, delay: 0.72 + (i % 3) * 0.03 };
 });
 
 function Letter({ char, index }: { char: string; index: number }) {
@@ -72,90 +77,130 @@ function Letter({ char, index }: { char: string; index: number }) {
 
 export function SplashScreen() {
   const reduceMotion = useReducedMotion();
-  const [done, setDone] = useState(false);
-  const [gone, setGone] = useState(false);
+  const [phase, setPhase] = useState<SplashPhase>(INITIAL_SPLASH_PHASE);
 
+  useEffect(
+    () => scheduleSplash(setPhase, { reducedMotion: Boolean(reduceMotion) }),
+    [reduceMotion]
+  );
+
+  // Hide the real app from layout/accessibility while the intro is up. Dropping
+  // the veil when the reveal starts keeps the app under the fading pane.
   useEffect(() => {
     if (reduceMotion) return;
-    const timer = setTimeout(() => setDone(true), EXIT_AT);
-    return () => clearTimeout(timer);
-  }, [reduceMotion]);
+    const hidden = phase === "intro" || phase === "content-exit";
+    document.body.classList.toggle("glass-splash-veil", hidden);
+    return () => document.body.classList.remove("glass-splash-veil");
+  }, [phase, reduceMotion]);
 
-  if (reduceMotion || gone) return null;
+  if (phase === "gone") return null;
 
   return (
-    <AnimatePresence onExitComplete={() => setGone(true)}>
-      {!done && (
+    <div
+      aria-hidden="true"
+      className="glass-splash-veil-exempt pointer-events-none fixed inset-0 z-[100]"
+    >
+      {/* Dark pane: fully opaque at first, then fades over a blurred app to
+          reveal it underneath ("waking into focus"). */}
+      <AnimatePresence>
         <motion.div
-          aria-hidden="true"
-          className="pointer-events-none fixed inset-0 z-[100] grid place-items-center bg-black"
+          key="veil"
+          className="absolute inset-0 glass-splash-bg"
+          initial={{ opacity: 1 }}
+          animate={phase === "reveal" ? { opacity: [1, 1, 0] } : { opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.6, ease: "easeInOut" }}
-        >
+          transition={{
+            duration: 0.7,
+            times: [0, 0.2, 1],
+            ease: "easeInOut",
+          }}
+        />
+      </AnimatePresence>
+
+      {/* Drifting ambient light blobs, visible only while the pane is dark. */}
+      {phase === "intro" && (
+        <>
+          <motion.span
+            className="glass-splash-blob left-[12%] top-[18%]"
+            animate={{ x: [0, 40, 0], y: [0, 30, 0] }}
+            transition={{ duration: 9, repeat: Infinity, ease: "easeInOut" }}
+          />
+          <motion.span
+            className="glass-splash-blob right-[14%] bottom-[16%]"
+            animate={{ x: [0, -35, 0], y: [0, -25, 0] }}
+            transition={{ duration: 11, repeat: Infinity, ease: "easeInOut" }}
+          />
+        </>
+      )}
+
+      {/* Intro content: tile + wordmark, dissolved before the pane reveals. */}
+      <AnimatePresence>
+        {phase === "intro" && (
           <motion.div
-            className="flex flex-col items-center"
-            exit={{ opacity: 0, scale: 0.96, filter: "blur(6px)" }}
-            transition={{ duration: 0.45, ease: "easeIn" }}
+            key="content"
+            className="absolute inset-0 grid place-items-center"
+            exit={{ opacity: 0, scale: 0.94, filter: "blur(10px)" }}
+            transition={{ duration: 0.3, ease: "easeIn" }}
           >
-            {/* Brand tile: springs up from the bottom edge, squashes on landing. */}
-            <motion.div
-              className="relative grid size-[88px] place-items-center rounded-3xl bg-primary shadow-[0_0_60px_-10px_var(--primary)]"
-              initial={{ y: "58vh" }}
-              animate={{ y: 0, scaleX: WOBBLE.scaleX, scaleY: WOBBLE.scaleY }}
-              transition={{
-                y: RISE_SPRING,
-                scaleX: { delay: 0.62, duration: 0.55, ease: "easeInOut" },
-                scaleY: { delay: 0.62, duration: 0.55, ease: "easeInOut" },
-              }}
-            >
-              {/* Burst of small particles flying outward on landing. */}
-              {PARTICLES.map((particle, i) => (
-                <motion.span
-                  key={i}
-                  className="absolute rounded-full bg-primary"
-                  style={{
-                    width: particle.size,
-                    height: particle.size,
-                    left: `calc(50% - ${particle.size / 2}px)`,
-                    top: `calc(50% - ${particle.size / 2}px)`,
-                  }}
-                  initial={{ x: 0, y: 0, opacity: 0.9 }}
-                  animate={{
-                    x: Math.round(Math.cos(particle.angle) * particle.distance),
-                    y: Math.round(Math.sin(particle.angle) * particle.distance),
-                    opacity: 0,
-                  }}
-                  transition={{
-                    delay: particle.delay,
-                    duration: 0.55,
-                    ease: "easeOut",
-                  }}
-                />
-              ))}
-              {/* White check drops in from above and settles in the centre. */}
+            <div className="relative flex flex-col items-center">
               <motion.div
-                className="absolute inset-0 grid place-items-center text-primary-foreground"
-                initial={{ y: "-210%", opacity: 0 }}
-                animate={{ y: ["-210%", "30%", "0%"], opacity: [0, 1, 1] }}
+                className="glass-splash-tile relative grid size-[92px] place-items-center"
+                initial={{ y: "58vh" }}
+                animate={{ y: 0, scaleX: WOBBLE.scaleX, scaleY: WOBBLE.scaleY }}
                 transition={{
-                  delay: 1.0,
-                  duration: 0.5,
-                  times: [0, 0.6, 1],
-                  ease: ["easeOut", "easeInOut"],
+                  y: RISE_SPRING,
+                  scaleX: { delay: 0.7, duration: 0.55, ease: "easeInOut" },
+                  scaleY: { delay: 0.7, duration: 0.55, ease: "easeInOut" },
                 }}
               >
-                <Check className="size-11" strokeWidth={3} />
+                {PARTICLES.map((particle, i) => (
+                  <motion.span
+                    key={i}
+                    className="absolute rounded-full"
+                    style={{
+                      width: particle.size,
+                      height: particle.size,
+                      left: `calc(50% - ${particle.size / 2}px)`,
+                      top: `calc(50% - ${particle.size / 2}px)`,
+                      background:
+                        "color-mix(in oklch, var(--primary) 60%, transparent)",
+                    }}
+                    initial={{ x: 0, y: 0, opacity: 0.9 }}
+                    animate={{
+                      x: Math.round(Math.cos(particle.angle) * particle.distance),
+                      y: Math.round(Math.sin(particle.angle) * particle.distance),
+                      opacity: 0,
+                    }}
+                    transition={{
+                      delay: particle.delay,
+                      duration: 0.55,
+                      ease: "easeOut",
+                    }}
+                  />
+                ))}
+                <motion.div
+                  className="absolute inset-0 grid place-items-center text-foreground"
+                  initial={{ y: "-210%", opacity: 0 }}
+                  animate={{ y: ["-210%", "30%", "0%"], opacity: [0, 1, 1] }}
+                  transition={{
+                    delay: 1.0,
+                    duration: 0.5,
+                    times: [0, 0.6, 1],
+                    ease: ["easeOut", "easeInOut"],
+                  }}
+                >
+                  <Check className="size-11" strokeWidth={3} />
+                </motion.div>
               </motion.div>
-            </motion.div>
-            {/* Wordmark: letters alternate bottom-up / top-down. */}
-            <div className="mt-6 flex h-10 items-start text-[26px] font-semibold tracking-wide text-white">
-              {WORDMARK.split("").map((char, i) => (
-                <Letter key={i} char={char} index={i} />
-              ))}
+              <div className="mt-6 flex h-10 items-start text-[26px] font-semibold tracking-wide text-foreground">
+                {WORDMARK.split("").map((char, i) => (
+                  <Letter key={i} char={char} index={i} />
+                ))}
+              </div>
             </div>
           </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+        )}
+      </AnimatePresence>
+    </div>
   );
 }

@@ -10,6 +10,8 @@ import { Providers } from "@/components/providers";
 import { SplashScreen } from "@/components/splash-screen";
 import { APP_VERSION_LABEL } from "@/lib/version";
 import "./globals.css";
+// Global liquid-glass skin: tokens + primitives + the shadcn `data-slot` skin.
+import "./glass.css";
 
 const inter = Inter({
   variable: "--font-inter",

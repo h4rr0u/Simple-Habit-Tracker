@@ -1,0 +1,350 @@
+/* Liquid-glass skin: the production glass layer.
+   Loaded once, globally, after globals.css (src/app/layout.tsx).
+
+   Two parts:
+   1. tokens  — dark defaults in :root, light overrides in :root:not(.dark);
+   2. consumers — glass primitives (.glass-*) plus the `data-slot` skin that
+      restyles shadcn surfaces without page-level edits.
+
+   Promoted from the validated "Bento Glass" prototype. Colours are tokens
+   (oklch / color-mix), never hex — see docs/theming.md. */
+
+/* ------------------------------- tokens ------------------------------- */
+
+:root {
+  /* Canvas: dark keeps the app background; the light override tones it down
+     so glass tiles lighter than the canvas read as raised surfaces. */
+  --glass-canvas: var(--background);
+
+  /* Surfaces */
+  --glass-surface: color-mix(in oklch, var(--card) 55%, transparent);
+  --glass-surface-strong: color-mix(in oklch, var(--card) 72%, transparent);
+  --glass-surface-control: color-mix(in oklch, var(--card) 45%, transparent);
+  --glass-surface-floating: color-mix(in oklch, var(--card) 72%, transparent);
+  --glass-surface-chip: color-mix(in oklch, var(--foreground) 7%, transparent);
+  --glass-surface-done: color-mix(in oklch, var(--success) 8%, var(--card) 55%, transparent);
+  --glass-surface-sidebar: color-mix(in oklch, var(--card) 45%, transparent);
+  --glass-surface-nav-active: color-mix(in oklch, var(--card) 75%, transparent);
+  --glass-surface-splash-tile: color-mix(in oklch, var(--card) 62%, transparent);
+  --glass-overlay: color-mix(in oklch, var(--foreground) 25%, transparent);
+
+  /* Borders + edge highlights */
+  --glass-border: color-mix(in oklch, var(--foreground) 8%, transparent);
+  --glass-border-card: var(--border);
+  --glass-border-control: var(--border);
+  --glass-border-control-soft: var(--border);
+  --glass-border-done: color-mix(in oklch, var(--success) 35%, transparent);
+  --glass-border-chip: color-mix(in oklch, var(--foreground) 8%, transparent);
+  --glass-border-sidebar: color-mix(in oklch, var(--foreground) 8%, transparent);
+  --glass-border-splash-tile: color-mix(in oklch, var(--foreground) 12%, transparent);
+  --glass-edge: color-mix(in oklch, var(--foreground) 10%, transparent);
+  --glass-edge-strong: color-mix(in oklch, var(--foreground) 14%, transparent);
+  --glass-edge-control: color-mix(in oklch, var(--foreground) 14%, transparent);
+  --glass-edge-floating: color-mix(in oklch, var(--foreground) 12%, transparent);
+  --glass-edge-nav-active: color-mix(in oklch, var(--foreground) 14%, transparent);
+  --glass-edge-splash-tile: color-mix(in oklch, var(--foreground) 16%, transparent);
+
+  /* Shadows (dark: foreground-mixed) */
+  --glass-shadow: 0 8px 32px color-mix(in oklch, var(--foreground) 6%, transparent);
+  --glass-shadow-strong:
+    inset 0 0 24px color-mix(in oklch, var(--primary) 5%, transparent),
+    0 12px 40px color-mix(in oklch, var(--foreground) 10%, transparent);
+  --glass-shadow-floating: 0 16px 48px color-mix(in oklch, var(--foreground) 14%, transparent);
+  --glass-shadow-control: 0 4px 14px color-mix(in oklch, var(--primary) 20%, transparent);
+  --glass-shadow-nav-active: 0 6px 20px color-mix(in oklch, var(--foreground) 8%, transparent);
+  --glass-shadow-splash-tile:
+    inset 0 0 30px color-mix(in oklch, var(--primary) 7%, transparent),
+    0 20px 60px color-mix(in oklch, var(--foreground) 14%, transparent);
+
+  /* Blur */
+  --glass-blur: blur(24px) saturate(1.4);
+  --glass-blur-floating: blur(28px) saturate(1.4);
+  --glass-blur-splash-tile: blur(20px) saturate(1.5);
+  --glass-blur-overlay: blur(6px);
+
+  /* Splash */
+  --glass-splash-background: radial-gradient(
+    120% 90% at 50% 0%,
+    color-mix(in oklch, var(--primary) 10%, var(--background)) 0%,
+    oklch(0.13 0.01 260) 100%
+  );
+  --glass-splash-blob: radial-gradient(
+    circle,
+    color-mix(in oklch, var(--primary) 22%, transparent),
+    transparent 70%
+  );
+  --glass-splash-blob-opacity: 0.5;
+}
+
+/* Light theme: a toned cool-grey canvas plus smoked glass lighter than it,
+   white edge highlights and cool blue-grey ambient shadows. Plain white glass
+   on a near-white page would disappear, hence the explicit light values. */
+:root:not(.dark) {
+  --glass-canvas: oklch(0.895 0.012 255);
+
+  --glass-surface: color-mix(in oklch, oklch(0.95 0.012 255 / 55%) 65%, oklch(1 0 0 / 55%) 35%);
+  --glass-surface-strong: color-mix(
+    in oklch,
+    oklch(0.955 0.014 255 / 55%) 55%,
+    oklch(1 0 0 / 55%) 45%
+  );
+  --glass-surface-control: color-mix(
+    in oklch,
+    oklch(0.92 0.012 255 / 55%) 50%,
+    oklch(1 0 0 / 55%) 50%
+  );
+  --glass-surface-floating: color-mix(
+    in oklch,
+    oklch(0.955 0.01 255 / 60%) 60%,
+    oklch(1 0 0 / 60%) 40%
+  );
+  --glass-surface-sidebar: color-mix(
+    in oklch,
+    oklch(0.9 0.012 255 / 60%) 60%,
+    oklch(1 0 0 / 60%) 40%
+  );
+  --glass-surface-nav-active: color-mix(in oklch, white 75%, transparent);
+  --glass-surface-splash-tile: color-mix(
+    in oklch,
+    oklch(0.96 0.01 255 / 60%) 55%,
+    oklch(1 0 0 / 60%) 45%
+  );
+
+  --glass-border: oklch(1 0 0 / 90%);
+  --glass-border-card: oklch(1 0 0 / 90%);
+  --glass-border-control: oklch(1 0 0 / 65%);
+  --glass-border-control-soft: oklch(1 0 0 / 60%);
+  --glass-border-sidebar: oklch(1 0 0 / 70%);
+  --glass-border-splash-tile: oklch(1 0 0 / 85%);
+  --glass-edge: oklch(1 0 0 / 100%);
+  --glass-edge-strong: oklch(1 0 0 / 100%);
+  --glass-edge-control: color-mix(in oklch, white 35%, transparent);
+  --glass-edge-floating: oklch(1 0 0 / 95%);
+  --glass-edge-nav-active: oklch(1 0 0 / 100%);
+  --glass-edge-splash-tile: oklch(1 0 0 / 95%);
+
+  --glass-shadow: 0 12px 36px oklch(0.42 0.05 255 / 28%);
+  --glass-shadow-strong:
+    inset 0 0 24px color-mix(in oklch, var(--primary) 8%, transparent),
+    0 14px 40px oklch(0.45 0.05 255 / 26%);
+  --glass-shadow-floating: 0 16px 48px oklch(0.5 0.03 255 / 20%);
+  --glass-shadow-control: 0 4px 14px color-mix(in oklch, var(--primary) 25%, transparent);
+  --glass-shadow-nav-active: 0 8px 24px oklch(0.45 0.04 255 / 24%);
+  --glass-shadow-splash-tile:
+    inset 0 0 30px color-mix(in oklch, var(--primary) 10%, transparent),
+    0 20px 60px oklch(0.5 0.04 255 / 20%);
+
+  --glass-splash-background: radial-gradient(
+    120% 90% at 50% 0%,
+    color-mix(in oklch, var(--primary) 14%, oklch(0.93 0.012 255)) 0%,
+    oklch(0.84 0.02 255) 100%
+  );
+  --glass-splash-blob-opacity: 0.35;
+}
+
+/* The toned light canvas lives on <body>; unlayered so it outranks the
+   `bg-background` utility from globals.css `@layer base`. */
+body {
+  background: var(--glass-canvas);
+}
+
+/* ----------------------------- primitives ----------------------------- */
+
+/* Frosted panel: translucent tint over the page background, hairline top
+   highlight (the "light catching the edge"), soft ambient shadow, generous
+   radius. `-strong` and `-done` are modifiers used alongside `.glass-panel`. */
+.glass-panel {
+  background: var(--glass-surface);
+  backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
+  box-shadow:
+    inset 0 1px 0 0 var(--glass-edge),
+    var(--glass-shadow);
+}
+
+.glass-panel-strong {
+  background: var(--glass-surface-strong);
+  box-shadow:
+    inset 0 1px 0 0 var(--glass-edge-strong),
+    var(--glass-shadow-strong);
+}
+
+.glass-panel-done {
+  border-color: var(--glass-border-done);
+  background: var(--glass-surface-done);
+}
+
+/* Small pill chip (streak counter etc.). */
+.glass-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  border-radius: 9999px;
+  padding: 0.2rem 0.6rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  background: var(--glass-surface-chip);
+  border: 1px solid var(--glass-border-chip);
+}
+
+/* ------------------------------- sidebar ------------------------------ */
+
+.glass-sidebar {
+  background: var(--glass-surface-sidebar);
+  backdrop-filter: var(--glass-blur);
+  border-right: 1px solid var(--glass-border-sidebar);
+}
+
+.glass-sidebar [data-sidebar="menu-button"] {
+  height: 3rem;
+  min-height: 3rem;
+  width: 100%;
+  border-radius: 0.875rem;
+  padding-inline: 0.75rem;
+  transition:
+    background-color 0.25s ease,
+    box-shadow 0.25s ease,
+    transform 0.25s ease;
+}
+
+.glass-sidebar [data-sidebar="menu-button"] svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.glass-sidebar [data-sidebar="menu-button"]:hover {
+  background: var(--glass-surface-chip);
+  transform: translateY(-1px);
+}
+
+/* SidebarMenuButton marks the active item with data-active. */
+.glass-sidebar [data-sidebar="menu-button"][data-active="true"] {
+  background: var(--glass-surface-nav-active);
+  box-shadow:
+    inset 0 1px 0 0 var(--glass-edge-nav-active),
+    var(--glass-shadow-nav-active);
+}
+
+/* ------------------------------- splash ------------------------------- */
+
+/* Opaque themed pane that "wakes into focus": starts opaque so the loaded
+   app underneath is never visible, then drops the veil and fades over a blur
+   of the app on reveal. The `glass-splash-veil` class on <body> hides the real
+   app only while the intro is up; the splash root carries
+   `glass-splash-veil-exempt` so it stays visible. */
+.glass-splash-bg {
+  background: var(--glass-splash-background);
+  backdrop-filter: blur(22px) saturate(1.4);
+}
+
+body.glass-splash-veil > *:not(.glass-splash-veil-exempt) {
+  visibility: hidden;
+}
+
+.glass-splash-blob {
+  position: absolute;
+  width: 42vmax;
+  height: 42vmax;
+  border-radius: 9999px;
+  filter: blur(90px);
+  opacity: var(--glass-splash-blob-opacity);
+  background: var(--glass-splash-blob);
+}
+
+.glass-splash-tile {
+  background: var(--glass-surface-splash-tile);
+  backdrop-filter: var(--glass-blur-splash-tile);
+  border: 1px solid var(--glass-border-splash-tile);
+  border-radius: 28px;
+  box-shadow:
+    inset 0 1px 0 0 var(--glass-edge-splash-tile),
+    var(--glass-shadow-splash-tile);
+}
+
+/* --------------------------- global skin ------------------------------ */
+
+/* Cards: frosted panel instead of a solid white/dark tile. */
+[data-slot="card"] {
+  background: var(--glass-surface);
+  backdrop-filter: var(--glass-blur);
+  border-color: var(--glass-border-card);
+  border-radius: 1.25rem;
+  box-shadow:
+    inset 0 1px 0 0 var(--glass-edge),
+    var(--glass-shadow);
+}
+
+/* Primary buttons: glass with accent tint and liquid press. */
+[data-slot="button"]:not([data-variant="ghost"]):not([data-variant="outline"]):not(
+    [data-variant="link"]
+  ) {
+  border-radius: calc(infinity * 1px);
+  box-shadow:
+    inset 0 1px 0 0 var(--glass-edge-control),
+    var(--glass-shadow-control);
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    background-color 0.2s ease;
+}
+
+[data-slot="button"]:not([data-variant="ghost"]):not([data-variant="outline"]):not(
+    [data-variant="link"]
+  ):active {
+  transform: scale(0.97);
+}
+
+[data-slot="button"][data-variant="outline"] {
+  border-radius: calc(infinity * 1px);
+  background: var(--glass-surface-control);
+  border-color: var(--glass-border-control-soft);
+}
+
+/* Floating surfaces: dialogs and select menus get the same frosted glass so
+   modals do not look like solid tiles on a glass page. */
+[data-slot="dialog-content"],
+[data-slot="select-content"] {
+  background: var(--glass-surface-floating);
+  backdrop-filter: var(--glass-blur-floating);
+  border-radius: 1.25rem;
+  box-shadow:
+    inset 0 1px 0 0 var(--glass-edge-floating),
+    var(--glass-shadow-floating);
+}
+
+[data-slot="dialog-overlay"] {
+  background: var(--glass-overlay);
+  backdrop-filter: var(--glass-blur-overlay);
+}
+
+/* Select triggers: capsule shape to match the button language. */
+[data-slot="select-trigger"] {
+  border-radius: calc(infinity * 1px);
+  background: var(--glass-surface-control);
+  border-color: var(--glass-border-control);
+}
+
+/* Reduced motion: blur-heavy surfaces degrade to opaque ones so scrolling
+   and check-ins stay cheap. The rest of the motion rules live in components
+   (`useReducedMotion`) — this block only covers what CSS owns. */
+@media (prefers-reduced-motion: reduce) {
+  .glass-panel,
+  .glass-panel-strong,
+  .glass-sidebar,
+  .glass-splash-tile,
+  [data-slot="card"],
+  [data-slot="dialog-content"],
+  [data-slot="select-content"] {
+    backdrop-filter: none;
+    background: var(--card);
+  }
+
+  .glass-panel-done {
+    background: color-mix(in oklch, var(--success) 8%, var(--card));
+  }
+
+  [data-slot="dialog-overlay"] {
+    backdrop-filter: none;
+  }
+}

@@ -57,11 +57,11 @@ export function AppSidebar({ version }: { version: string }) {
   const { language, setLanguage, t } = useLanguage();
 
   return (
-    <Sidebar collapsible="icon">
+    <Sidebar collapsible="icon" className="glass-sidebar">
       <SidebarHeader>
         <div className="flex items-center gap-2 px-2 py-1.5">
-          <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
-            <CalendarCheck className="size-4" />
+          <div className="glass-panel glass-panel-strong flex size-8 shrink-0 items-center justify-center rounded-xl">
+            <CalendarCheck className="size-4 text-primary-text" />
           </div>
           <span className="text-sm font-semibold">{t("app.name")}</span>
         </div>
@@ -85,6 +85,7 @@ export function AppSidebar({ version }: { version: string }) {
                           : pathname.startsWith(item.href)
                       }
                       tooltip={title}
+                      className="rounded-xl"
                     >
                       <Link href={item.href}>
                         <item.icon />
