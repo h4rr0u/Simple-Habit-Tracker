@@ -13,16 +13,15 @@ most for automated changes and records feature-level decisions.
 
 Habit Tracker is a **local-first** Next.js 15 (App Router) app. It stores data
 in SQLite (`better-sqlite3` + Drizzle) and ships an optional grammY Telegram
-bot. Current version: **v1.5.0**. Historical code-audit
+bot. Current version: **v1.6.0**. Historical code-audit
 reports keep their original draft numbering and are not renamed — that numbering
 was internal and does not describe the released version. Avoid adding heavy server-side
 dependencies (Puppeteer, headless browsers, cloud services) unless there is no
 lighter path.
 
-## Architecture patterns introduced in v1.1.0
+## Load-bearing architecture patterns
 
-Four patterns are load-bearing for the release and must not be re-implemented
-differently:
+These patterns must not be re-implemented differently:
 
 - **Free-form DnD grid** — `/habits` is a 4-column CSS-grid canvas. `positionX` /
   `positionY` on the habit row are the source of truth (no `sortOrder`); cards are
@@ -40,9 +39,17 @@ differently:
   `report.ts`). Reuse those engines; do not duplicate streak, schedule or
   completion math in components. Charts are client-only Recharts wrapped in
   `ssr: false` and coloured through `chart-theme.ts` CSS vars.
-- **Motion** — framer-motion presets in `src/lib/motion.ts` (`CARD_SPRING`,
-  `PAGE_TRANSITION`, `DIALOG_SPRING`); every animated component honours
+- **Motion** — every framer-motion preset lives in `src/lib/motion.ts`
+  (`CARD_SPRING`, `PAGE_TRANSITION`, `DIALOG_SPRING`, `RING_SPRING`,
+  `POP_SPRING`, the splash transitions and `GLOW_TRANSITION`); `useGlassMotion()`
+  in `src/lib/glass-motion.ts` applies the glass entrance through the
+  hydration-safe reduced-motion hook. Every animated component honours
   `useReducedMotion()`, and DnD owns `transform` while a card is lifted.
+- **Liquid-glass skin** — `src/app/glass.css` is loaded once after
+  `globals.css` and owns the glass tokens, the `glass-panel*` / `glass-chip`
+  primitives and the `data-slot` skin for shadcn cards, buttons, dialogs and
+  selects. Do not add per-page glass styles; change the layer or its tokens
+  instead. The splash is mounted in the root layout for both web and desktop.
 
 ## Architecture (directory layout)
 

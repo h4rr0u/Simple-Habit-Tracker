@@ -16,7 +16,7 @@ Telegram bot. Everything runs on your machine: SQLite storage, no accounts, no c
 
 [![Support](https://img.shields.io/badge/💖_Support_the_author-FF5E5B?style=for-the-badge)](https://www.donationalerts.com/r/h4rr0u)
 
-**Current version: v1.5.0**
+**Current version: v1.6.0**
 
 ## Contents
 
@@ -84,8 +84,11 @@ palettes (violet, emerald, orange, rose). Everything is switchable in
   charts, with reduced-motion support.
 - **Appearance** — light/dark/system theme, five accent palettes (blue, violet,
   emerald, orange, rose) and compact/comfortable density.
+- **Liquid-glass interface** — frosted glass panels and capsule controls across
+  every page, a bento dashboard, a glass sidebar rail and an animated splash
+  screen, with reduced-motion fallbacks.
 - **Windows desktop app (Tauri)** — a native shell that bundles the web build, runs the optional bot as a managed sidecar and supports autostart.
-- **Windows launchers** — `start.bat`, `update.bat` and optional launch at login.
+- **Windows launchers** — `legacy\start.bat`, `legacy\update.bat` and optional launch at login.
 - **JSON backups** — one-click export/import of all data for backups and migration.
 - **English and Russian UI** — switch the language in Settings at any time.
 - **DonationAlerts link** — an optional support card and bot button.
@@ -107,7 +110,7 @@ Open the [Releases page](https://github.com/h4rr0u/Simple-Habit-Tracker/releases
 and download the installer from the latest release:
 
 ```
-Habit Tracker_1.5.0_x64-setup.exe
+Habit Tracker_1.6.0_x64-setup.exe
 ```
 
 ### Step 2. Run it
@@ -142,7 +145,7 @@ code base. It is the right choice on macOS and Linux, for working on the code,
 or if you simply prefer a browser tab over a native window. It needs
 **Node.js ≥ 22.9** and npm.
 
-### Quick start with `start.bat` (Windows)
+### Quick start with `legacy\start.bat` (Windows)
 
 1. Install Node.js from <https://nodejs.org/en> — click the big **LTS** button
    (22 or newer) and keep clicking **Next** until it finishes; no checkboxes
@@ -150,7 +153,7 @@ or if you simply prefer a browser tab over a native window. It needs
 2. Download the project: on GitHub click the green **Code** button →
    **Download ZIP**, then extract the archive into a convenient folder.
    Important: extract it first — do not run the tracker directly from the ZIP.
-3. Double-click **`start.bat`** in the project folder.
+3. Double-click **`legacy\start.bat`** in the project folder.
 
 On the first launch you will see "Installing dependencies, this may take a
 couple of minutes..." — wait 2–3 minutes and do not close the window. The
@@ -159,14 +162,14 @@ appear, open **<http://localhost:3000>** in your browser.
 
 The black console window is the tracker's engine: while it is open, the tracker
 is running; closing it (or pressing `Ctrl+C`) stops it. Next time just
-double-click `start.bat` again — startup will be much faster. If something goes
+double-click `legacy\start.bat` again — startup will be much faster. If something goes
 wrong, the window stays open and shows the error text so you can read or copy it
 before closing.
 
 The web version keeps its data in `data\habit-tracker.db` inside the project
 folder.
 
-### What `start.bat` does
+### What `legacy\start.bat` does
 
 1. Checks that Node.js is installed and tells you where to download it if not.
 2. Runs `npm install` if the `node_modules` folder is missing.
@@ -179,8 +182,8 @@ folder.
 
 ### Troubleshooting
 
-- **"Node.js not found"** — install Node.js (step 1) and run `start.bat` again.
-- **The window flashed and closed** — run `start.bat` again. On errors it now
+- **"Node.js not found"** — install Node.js (step 1) and run `legacy\start.bat` again.
+- **The window flashed and closed** — run `legacy\start.bat` again. On errors it now
   stays open and shows the message; copy it into a GitHub issue.
 - **Port 3000 is busy** — close another tracker window or the program using that
   port, then start again.
@@ -267,13 +270,13 @@ Before updating, stop the tracker: press `Ctrl+C` in the black console window
 (or close it). The updater refuses to run while port 3000 is busy, so the
 database is never changed behind a running server.
 
-Then double-click **`update.bat`**. It always saves a copy of the SQLite
+Then double-click **`legacy\update.bat`**. It always saves a copy of the SQLite
 database to `backup\` first (`habit-tracker-YYYY-MM-DD.db`), so your habits and
 check-ins are protected even if an update goes wrong.
 
 #### Git version (cloned repository)
 
-If the project folder contains `.git`, `update.bat` runs
+If the project folder contains `.git`, `legacy\update.bat` runs
 `scripts\update.mjs`, which:
 
 1. backs up the database to `backup\`;
@@ -283,7 +286,7 @@ If the project folder contains `.git`, `update.bat` runs
 5. rebuilds the app with `npm run build` when source files or dependencies
    changed (or when `.next` is missing).
 
-When it finishes, start the tracker again with **`start.bat`**.
+When it finishes, start the tracker again with **`legacy\start.bat`**.
 
 If a migration fails, the updater stops, prints the error and **keeps** the
 backup. Restore `data\habit-tracker.db` from `backup\` or contact the
@@ -292,13 +295,13 @@ developer before trying again.
 #### ZIP version (downloaded as an archive)
 
 A ZIP copy has no `.git` folder, so automatic updates are not available.
-`update.bat` shows the same instructions instead of failing:
+`legacy\update.bat` shows the same instructions instead of failing:
 
 1. Download the new ZIP from GitHub.
 2. Extract it into a new folder.
 3. Copy `.env` and your database (`*.db`, usually `data\habit-tracker.db`) from
    the old folder into the new one.
-4. Run `start.bat` in the new folder.
+4. Run `legacy\start.bat` in the new folder.
 
 Keep the old folder until you have checked that the new version works. Release
 notes and archives: <https://github.com/h4rr0u/Simple-Habit-Tracker/releases>.
@@ -320,14 +323,14 @@ tracker start automatically when you log into Windows.
   `Habit Tracker`) — no administrator rights and no system-wide changes.
 - Turn it off in the same place or via **Task Manager → Startup apps**.
 - At boot the tracker starts in the background without a console window (via the
-  hidden `start-hidden.vbs` launcher) and is available at
+  hidden `legacy\start-hidden.vbs` launcher) and is available at
   [http://localhost:3000](http://localhost:3000).
 
 ## For developers
 
 Requirements: **Node.js ≥ 22.9** and npm — this applies to the source/web path
 only; the desktop installer bundles its own runtime. The Windows launchers
-(`start.bat`, `update.bat`) are optional — on macOS and Linux use the npm
+(`legacy\start.bat`, `legacy\update.bat`) are optional — on macOS and Linux use the npm
 scripts below.
 
 ```bash
@@ -404,6 +407,9 @@ Streaks are **soft**:
 | `npm run db:studio`     | Open Drizzle Studio                                                   |
 | `npm run bot:dev`       | Telegram bot (long polling)                                           |
 | `npm run reminders:dev` | Reminder cron (checks due reminders every minute)                     |
+| `npm run desktop:dev`   | Tauri desktop shell in development                                    |
+| `npm run desktop:build` | Signed Windows NSIS installer + updater feed (Node 22, Rust/MSVC)     |
+| `npm run desktop:build:fast` | Desktop build without the bundled Telegram bot                  |
 
 ## Project structure
 

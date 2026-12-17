@@ -30,8 +30,10 @@ follows on the next `cargo build` (a lock edit by hand is not a release step).
 2. `src-tauri/tauri.conf.json` → `version` — same value.
 3. `src-tauri/Cargo.toml` → `[package] version` — same value.
 4. `CHANGELOG.md` → dated `## [x.y.z]` section; tag `vx.y.z`.
-5. `npm ci && npx tsc --noEmit && npm run lint && npm run test && npm run build`.
-6. `npm run desktop:build` with the env below, then upload the artifacts.
+5. If `src-tauri/icons/icon.svg` changed, regenerate the icon set with
+   `node scripts/build-ico.mjs` (PNGs, ICO and `src/app/favicon.ico`).
+6. `npm ci && npx tsc --noEmit && npm run lint && npm run test && npm run build`.
+7. `npm run desktop:build` with the env below, then upload the artifacts.
 
 ### Desktop updater signing
 

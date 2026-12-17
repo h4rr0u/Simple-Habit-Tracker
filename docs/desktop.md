@@ -96,7 +96,11 @@ its tiny bootstrap page in `src-tauri/frontend/` and ships the server as
 | `../desktop/runtime/package/Node-LICENSE.txt` | `resources/Node-LICENSE.txt` |
 
 The map lives in the generated `desktop/runtime/tauri.build.conf.json`; it also
-sets `bundle.windows.nsis.installerHooks` to `nsis/hooks.nsh`.
+sets `bundle.windows.nsis.installerHooks` to `nsis/hooks.nsh` and
+`installerIcon` to `icons/icon.ico`. The icon set is generated from
+`src-tauri/icons/icon.svg` by `node scripts/build-ico.mjs` (PNG set, multi-size
+ICO and `src/app/favicon.ico`), so change the SVG and regenerate instead of
+editing the binaries.
 
 ## Outputs
 

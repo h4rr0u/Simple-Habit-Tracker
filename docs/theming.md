@@ -4,6 +4,26 @@
 > per-token rationale. Components consume tokens, never hex.
 > Original heading: `## Цветовые токены: таблица контрастов (WCAG)`.
 
+## Glass tokens (v1.6.0)
+
+The liquid-glass skin lives in `src/app/glass.css`, loaded after `globals.css`.
+It derives its values from the base theme with `color-mix(in oklch, …)` and
+never hardcodes a palette colour:
+
+- surfaces — `--glass-canvas`, `--glass-surface*`, `--glass-surface-sidebar`,
+  `--glass-surface-nav-active`, `--glass-surface-splash-tile`, `--glass-overlay`;
+- borders and edge highlights — `--glass-border*`, `--glass-edge*`;
+- depth — `--glass-shadow*`;
+- blur — `--glass-blur*` (`blur(24px) saturate(1.4)` for panels,
+  `blur(28px)` for floating surfaces).
+
+Dark values sit in `:root`; `:root:not(.dark)` overrides them with a toned
+cool-grey canvas (`oklch(0.895 0.012 255)`), glass lighter than that canvas,
+white edge highlights and cool blue-grey ambient shadows. `body` uses
+`--glass-canvas`. The `prefers-reduced-motion` block drops `backdrop-filter`
+and swaps the glass for opaque backgrounds, so the layer stays readable without
+blur. Change the layer's tokens rather than adding page-level glass styles.
+
 ## Цветовые токены: таблица контрастов (WCAG)
 
 Основные пары «акцент × тема» проверены по WCAG 2.1. Числа сняты с

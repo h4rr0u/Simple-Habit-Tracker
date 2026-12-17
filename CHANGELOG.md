@@ -5,6 +5,54 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.0] - 2026-12-18
+
+This release replaces the flat interface with the "Bento Glass" liquid-glass
+skin in the web and desktop builds: one global glass layer, a bento dashboard, a
+glass sidebar rail, a phased splash screen and a matching app/installer icon.
+This is a presentation change only; existing data is preserved and no database
+migration is required.
+
+### Added
+
+- **Liquid-glass skin** — `src/app/glass.css`, loaded once after `globals.css`,
+  defines the glass tokens and primitives and restyles shadcn cards, buttons,
+  dialogs and selects through their `data-slot` attributes: frosted translucent
+  panels, capsule controls, edge highlights and soft shadows in both themes.
+- **Bento dashboard** — a progress-ring hero tile, two glass stat circles
+  (freezes and best streak) and capsule habit rows in a responsive 2-column
+  grid. The existing check-in controls and optimistic updates are unchanged.
+- **Glass sidebar rail** — 3rem square navigation buttons with a hover lift and
+  a glass-pill active state; the collapsed icon mode stays usable.
+- **Phased splash screen** — the glass tile rises and wobbles, the check drops,
+  the wordmark fades in, and the pane un-blurs into the app. The same sequence
+  covers the web cold load and the desktop shell.
+- **Glass app and installer icon** — `src-tauri/icons/icon.svg` is the single
+  source; `scripts/build-ico.mjs` generates the PNG set, the multi-size ICO and
+  the matching favicon, and NSIS uses the ICO as its installer icon.
+- **Shared motion presets** — springs and transitions live in
+  `src/lib/motion.ts`; `useGlassMotion()` in `src/lib/glass-motion.ts` applies
+  the entrance with a hydration-safe reduced-motion hook.
+
+### Changed
+
+- The light theme now uses a toned cool-grey canvas with glass lighter than the
+  canvas, white edge highlights and cool ambient shadows; the dark theme keeps
+  foreground-mixed shadows on the deep canvas.
+- Dialogs, selects, the checkbox, the completion glow and the check-in icon
+  consume the shared presets, and select content opens with a spring through a
+  motion wrapper.
+- ESLint ignores the desktop staging tree (`dist/**`).
+
+### Fixed
+
+- **Hydration-stable motion** — animation initial state is identical on the
+  server and the first client render, so reduced-motion users no longer see a
+  mismatch.
+- **Reduced-motion surfaces** — the splash is skipped, glass panels and select
+  content drop `backdrop-filter` for opaque backgrounds, and select content
+  renders at its final opacity and transform immediately.
+
 ## [1.5.0] - 2026-12-17
 
 This release makes Telegram bot setup guided in the desktop app: tokens are
@@ -198,6 +246,7 @@ start.
 
 - Initial release.
 
+[1.6.0]: https://github.com/h4rr0u/Simple-Habit-Tracker/releases/tag/v1.6.0
 [1.5.0]: https://github.com/h4rr0u/Simple-Habit-Tracker/releases/tag/v1.5.0
 [1.4.0]: https://github.com/h4rr0u/Simple-Habit-Tracker/releases/tag/v1.4.0
 [1.3.0]: https://github.com/h4rr0u/Simple-Habit-Tracker/releases/tag/v1.3.0

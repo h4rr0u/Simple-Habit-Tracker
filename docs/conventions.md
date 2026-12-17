@@ -20,7 +20,11 @@
   elements driven by the presets in `src/lib/motion.ts` (150–300 ms,
   `transform`/`opacity` only, spring `stiffness: 300, damping: 20`). Every
   animated component calls `useReducedMotion()` and skips or zeroes the
-  animation when it is `true`. Cards may use `whileHover`/`whileTap` but must
+  animation when it is `true`. Initial motion state must be identical on the
+  server and the first client render: resolve reduced motion in effects, never
+  in a `useState` initialiser. The glass entrance goes through
+  `useGlassMotion()` (`src/lib/glass-motion.ts`); do not hand-roll springs in
+  components. Cards may use `whileHover`/`whileTap` but must
   drop them while dnd-kit is dragging (`isDragging`). Completion feedback goes
   through `CompletionGlow`; dialogs animate with `AnimatePresence` in
   `src/components/ui/dialog.tsx`; route content fades in through

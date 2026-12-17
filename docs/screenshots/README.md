@@ -25,11 +25,11 @@ UI (dark theme, 1920 px wide, device scale factor 2 → 3840 px PNG files):
 
 | File               | URL                    | Height |
 | ------------------ | ---------------------- | ------ |
-| `dashboard.png`    | `/`                    | 1192   |
-| `habits.png`       | `/habits`              | 680    |
-| `habit-detail.png` | `/habits/1`            | 466    |
-| `analytics.png`    | `/analytics?period=90` | 1171   |
-| `settings.png`     | `/settings`            | 2215   |
+| `dashboard.png`    | `/`                    | 900    |
+| `habits.png`       | `/habits`              | 1000   |
+| `habit-detail.png` | `/habits/1`            | 500    |
+| `analytics.png`    | `/analytics?period=90` | 2720   |
+| `settings.png`     | `/settings`            | 2160   |
 
 Heights are fitted to the rendered content: measure the page, then use the
 largest visible element bottom (plus a small margin) so a short page is not
