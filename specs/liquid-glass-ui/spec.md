@@ -120,8 +120,11 @@ freezes, Trophy + best streak).
 
 ## Open Questions
 
-- [ ] Should the splash also gate first paint on web (cold load) or only the
-      desktop shell, where it exists today? — Owner decides during ticket 1.
+- [x] Should the splash also gate first paint on web (cold load) or only the
+      desktop shell, where it exists today? — Resolved in ticket 04: the web
+      cold load and the desktop shell both boot through the splash. It is
+      mounted in the root layout (as since v1.4.0), so there is one launch
+      experience, no desktop-only gate.
 - [ ] Performance budget acceptance: is scroll/check-in smoothness on the
       Owner's machine good enough with blur(24px) panels, or do hero tiles
       need precomposed opaque fallbacks? — Owner verifies in the manual pass.

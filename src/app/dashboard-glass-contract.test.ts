@@ -45,7 +45,7 @@ describe("Bento Glass dashboard contracts", () => {
   });
 
   it("collapses motion for reduced-motion users", () => {
-    expect(dashboard).toContain("useReducedMotion");
+    expect(dashboard).toContain("useHydrationSafeReducedMotion");
     expect(dashboard).toMatch(/duration:\s*0/);
   });
 

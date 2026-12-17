@@ -6,7 +6,6 @@ import {
   AnimatePresence,
   motion,
   useMotionValueEvent,
-  useReducedMotion,
   useSpring,
 } from "framer-motion";
 import { Flame, Plus, Snowflake, Trophy } from "lucide-react";
@@ -20,6 +19,7 @@ import { summarizeDashboard } from "@/lib/dashboard-summary";
 import { formatSchedule, getHabitIcon, getLabelBadgeClass } from "@/lib/habit-ui";
 import { isHabitDayComplete } from "@/lib/habit-target";
 import { CARD_SPRING } from "@/lib/motion";
+import { useHydrationSafeReducedMotion } from "@/lib/use-reduced-motion";
 import { cn } from "@/lib/utils";
 import type { Checkin, Habit } from "@/db/schema";
 
@@ -80,7 +80,8 @@ export function DashboardClient({
 
   const summary = summarizeDashboard(items, topStreaks);
 
-  const reduceMotion = useReducedMotion();
+  const { reducedMotion: reduceMotion, hydrated } =
+    useHydrationSafeReducedMotion();
   // Spring-driven ring: the circle eases to the new offset while the label
   // counts up. Re-renders only happen when the rounded percentage changes.
   const ringProgress = useSpring(0, { stiffness: 120, damping: 24 });
@@ -107,18 +108,20 @@ export function DashboardClient({
         ? t("dashboard.noDue")
         : t("dashboard.doneOf", { done: summary.done, total: summary.total });
 
-  // Reduce motion turns every entrance into a plain state change.
+  // The initial state must not depend on reduce motion: the server cannot know
+  // the preference, so a branch here renders different styles on the server and
+  // the client and React reports a hydration mismatch. The entrance therefore
+  // starts after hydration; reduce motion only shortens it to `duration: 0`.
   const entrance = { opacity: 1, y: 0, scale: 1 };
-  const hidden = reduceMotion
-    ? { opacity: 0 }
-    : { opacity: 0, y: 16, scale: 0.98 };
+  const hidden = { opacity: 0, y: 16, scale: 0.98 };
+  const entranceTarget = hydrated ? entrance : hidden;
 
   return (
     <div className="space-y-3">
       {/* Hero tile: the day ring plus two stat circles */}
       <motion.div
         initial={hidden}
-        animate={entrance}
+        animate={entranceTarget}
         transition={reduceMotion ? { duration: 0 } : CARD_SPRING}
         whileHover={reduceMotion ? undefined : { y: -2 }}
         className="glass-panel flex flex-col items-center gap-6 rounded-3xl p-6 sm:flex-row sm:gap-8 sm:p-8"
@@ -243,7 +246,7 @@ export function DashboardClient({
                 key={item.habit.id}
                 layout
                 initial={hidden}
-                animate={entrance}
+                animate={entranceTarget}
                 exit={{ opacity: 0 }}
                 whileHover={reduceMotion ? undefined : { y: -3, scale: 1.01 }}
                 whileTap={reduceMotion ? undefined : { scale: 0.99 }}

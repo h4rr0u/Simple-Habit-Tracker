@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion } from "framer-motion";
 import { Check, Loader2, Plus, SquareCheck, Undo2, X } from "lucide-react";
 import { toast } from "sonner";
 
@@ -18,6 +18,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { translateActionError } from "@/lib/action-error";
 import { isHabitDayComplete } from "@/lib/habit-target";
+import { useHydrationSafeReducedMotion } from "@/lib/use-reduced-motion";
 import { cn } from "@/lib/utils";
 import type { Checkin, Habit } from "@/db/schema";
 
@@ -66,7 +67,8 @@ export function HabitCheckinControl({
   onChanged,
 }: HabitCheckinControlProps) {
   const { t } = useLanguage();
-  const reduceMotion = useReducedMotion();
+  const { reducedMotion: reduceMotion, hydrated } =
+    useHydrationSafeReducedMotion();
   const [text, setText] = useState(
     todayCheckin?.value != null ? String(todayCheckin.value) : ""
   );
@@ -308,8 +310,8 @@ export function HabitCheckinControl({
         <motion.span
           key={complete ? "done" : "todo"}
           className="flex"
-          initial={{ scale: reduceMotion ? 1 : 0.7, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
+          initial={{ scale: 0.7, opacity: 0 }}
+          animate={hydrated ? { scale: 1, opacity: 1 } : { scale: 0.7, opacity: 0 }}
           transition={
             reduceMotion
               ? { duration: 0 }
