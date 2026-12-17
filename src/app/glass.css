@@ -196,6 +196,17 @@ body {
   border-right: 1px solid var(--glass-border-sidebar);
 }
 
+/* The shadcn inner surface paints `bg-sidebar` (a solid token) over the
+   container, which would hide the frosted rail. Let the container's glass show
+   through. */
+.glass-sidebar [data-sidebar="sidebar"] {
+  background: transparent;
+}
+
+.glass-sidebar [data-sidebar="menu"] {
+  gap: 0.25rem;
+}
+
 .glass-sidebar [data-sidebar="menu-button"] {
   height: 3rem;
   min-height: 3rem;
@@ -224,6 +235,26 @@ body {
   box-shadow:
     inset 0 1px 0 0 var(--glass-edge-nav-active),
     var(--glass-shadow-nav-active);
+}
+
+/* Collapsed rail: shadcn shrinks the button to a 2rem square (`size-8!`) with
+   forced `p-2!`, so drop the 3rem min-height and centre the icon. Its own
+   1rem icon (`[&_svg]:size-4`) fits that content box; the 1.25rem expanded
+   icon would clip. The label is clipped too, but the tooltip carries the
+   name. */
+[data-collapsible="icon"] .glass-sidebar [data-sidebar="menu-button"] {
+  min-height: 2rem;
+  justify-content: center;
+  gap: 0;
+}
+
+[data-collapsible="icon"] .glass-sidebar [data-sidebar="menu-button"] svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+[data-collapsible="icon"] .glass-sidebar [data-sidebar="menu-button"] > span {
+  display: none;
 }
 
 /* ------------------------------- splash ------------------------------- */
@@ -346,5 +377,14 @@ body.glass-splash-veil > *:not(.glass-splash-veil-exempt) {
 
   [data-slot="dialog-overlay"] {
     backdrop-filter: none;
+  }
+
+  /* The nav hover lift is decoration, not feedback the interface needs. */
+  .glass-sidebar [data-sidebar="menu-button"] {
+    transition: none;
+  }
+
+  .glass-sidebar [data-sidebar="menu-button"]:hover {
+    transform: none;
   }
 }

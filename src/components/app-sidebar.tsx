@@ -59,11 +59,13 @@ export function AppSidebar({ version }: { version: string }) {
   return (
     <Sidebar collapsible="icon" className="glass-sidebar">
       <SidebarHeader>
-        <div className="flex items-center gap-2 px-2 py-1.5">
+        <div className="flex items-center gap-2 px-2 py-1.5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
           <div className="glass-panel glass-panel-strong flex size-8 shrink-0 items-center justify-center rounded-xl">
             <CalendarCheck className="size-4 text-primary-text" />
           </div>
-          <span className="text-sm font-semibold">{t("app.name")}</span>
+          <span className="truncate text-sm font-semibold group-data-[collapsible=icon]:hidden">
+            {t("app.name")}
+          </span>
         </div>
       </SidebarHeader>
       <SidebarContent>
