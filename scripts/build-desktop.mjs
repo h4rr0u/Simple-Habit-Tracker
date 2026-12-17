@@ -452,6 +452,7 @@ function writeTauriConfig({ noBundle }) {
       windows: {
         nsis: {
           installerHooks: "nsis/hooks.nsh",
+          installerIcon: "icons/icon.ico",
         },
       },
       // Emits the updater signature (*-setup.exe.sig) next to the installer.
