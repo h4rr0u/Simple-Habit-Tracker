@@ -39,7 +39,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import type { Checkin, Habit } from "@/db/schema";
 import {
   cellFromPoint,
   HABIT_GRID_COLUMNS,
@@ -47,6 +46,7 @@ import {
 } from "@/lib/habit-grid";
 import { filterHabits } from "@/lib/habit-filter";
 import type { HabitTemplate } from "@/lib/templates";
+import type { HabitCardData } from "@/types/habits";
 
 /**
  * Client shell for /habits: "+ New habit" button with dialog, category
@@ -58,13 +58,6 @@ import type { HabitTemplate } from "@/lib/templates";
  * card that was picked up; no neighbour reflows, and a drop on an occupied
  * cell swaps the two cards.
  */
-
-export interface HabitCardData {
-  habit: Habit;
-  streak: number;
-  todayCheckin: Checkin | null;
-  isDueToday: boolean;
-}
 
 interface HabitsPageClientProps {
   today: string;

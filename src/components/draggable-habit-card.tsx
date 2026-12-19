@@ -9,7 +9,7 @@ import { useDraggable } from "@dnd-kit/core";
 
 import { HabitCard } from "@/components/habit-card";
 import { cn } from "@/lib/utils";
-import type { Checkin, Habit } from "@/db/schema";
+import type { HabitCardCheckin, HabitCardHabit } from "@/types/habits";
 
 /**
  * Draggable wrapper around {@link HabitCard} for the /habits Grid Canvas.
@@ -28,10 +28,10 @@ import type { Checkin, Habit } from "@/db/schema";
 interface DraggableHabitCardProps {
   /** dnd-kit identifier — the habit id as a string. */
   id: string;
-  habit: Habit;
+  habit: HabitCardHabit;
   /** ISO date (YYYY-MM-DD) used for check-ins. */
   today: string;
-  todayCheckin?: Checkin;
+  todayCheckin?: HabitCardCheckin;
   streak: number;
   isDueToday: boolean;
   /** Renders the keyboard-move focus ring on the lifted tile. */

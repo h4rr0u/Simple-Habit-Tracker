@@ -21,7 +21,7 @@ import { isHabitDayComplete } from "@/lib/habit-target";
 import { formatSchedule, getHabitIcon, getLabelBadgeClass } from "@/lib/habit-ui";
 import { CARD_SPRING } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-import type { Checkin, Habit } from "@/db/schema";
+import type { HabitCardCheckin, HabitCardHabit } from "@/types/habits";
 
 /**
  * Interactive habit card for the /habits grid: streak badge, schedule,
@@ -29,10 +29,10 @@ import type { Checkin, Habit } from "@/db/schema";
  */
 
 interface HabitCardProps {
-  habit: Habit;
+  habit: HabitCardHabit;
   /** ISO date (YYYY-MM-DD) used for check-ins. */
   today: string;
-  todayCheckin?: Checkin;
+  todayCheckin?: HabitCardCheckin;
   streak: number;
   isDueToday: boolean;
   /** Suppresses hover/tap motion while dnd-kit owns the card transform. */
@@ -63,7 +63,9 @@ function HabitCardComponent({
   // Hover/tap feedback must never fight the drag transform.
   const interactive = !reduceMotion && !isDragging && !dimmed;
   const Icon = getHabitIcon(habit.icon);
-  const [localCheckin, setLocalCheckin] = useState<Checkin | null>(todayCheckin ?? null);
+  const [localCheckin, setLocalCheckin] = useState<HabitCardCheckin | null>(
+    todayCheckin ?? null
+  );
 
   useEffect(() => {
     setLocalCheckin(todayCheckin ?? null);

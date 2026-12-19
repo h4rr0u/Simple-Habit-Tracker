@@ -21,7 +21,8 @@ import { isHabitDayComplete } from "@/lib/habit-target";
 import { POP_SPRING } from "@/lib/motion";
 import { useHydrationSafeReducedMotion } from "@/lib/use-reduced-motion";
 import { cn } from "@/lib/utils";
-import type { Checkin, Habit } from "@/db/schema";
+import type { Checkin } from "@/db/schema";
+import type { HabitCardCheckin, HabitCheckinHabit } from "@/types/habits";
 
 /**
  * Per-type check-in control shared by the dashboard and habit cards.
@@ -34,10 +35,10 @@ import type { Checkin, Habit } from "@/db/schema";
  */
 
 export interface HabitCheckinControlProps {
-  habit: Habit;
+  habit: HabitCheckinHabit;
   /** ISO date (YYYY-MM-DD) used for check-ins. */
   today: string;
-  todayCheckin: Checkin | null;
+  todayCheckin: HabitCardCheckin | null;
   disabled?: boolean;
   variant?: "dashboard" | "card";
   onChanged?: (checkin: Checkin | null) => void;

@@ -18,7 +18,8 @@ import {
   timerDateKey,
   writeStoredTimer,
 } from "@/lib/timer-storage";
-import type { Checkin, Habit } from "@/db/schema";
+import type { Checkin } from "@/db/schema";
+import type { HabitCardCheckin, HabitCheckinHabit } from "@/types/habits";
 
 /**
  * Simple stopwatch for `timed` habits (no background mode): start / pause,
@@ -36,9 +37,9 @@ import type { Checkin, Habit } from "@/db/schema";
  */
 
 interface TimerHabitControlProps {
-  habit: Habit;
+  habit: HabitCheckinHabit;
   today: string;
-  todayCheckin: Checkin | null;
+  todayCheckin: HabitCardCheckin | null;
   disabled?: boolean;
   /**
    * `dashboard` sits in a single flex row next to the habit name, so it must
