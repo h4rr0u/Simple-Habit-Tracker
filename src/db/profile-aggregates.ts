@@ -27,16 +27,16 @@ interface SlipAggregateRow {
   maxGap?: number | null;
 }
 
-interface DayScheduleSql {
+export interface DayScheduleSql {
   due: SQL;
   dueIndex: SQL;
   /** Due-day index used by the JS-side range calculation. */
   dueIndexForKey: (key: string) => number;
   isDueKey: (key: string) => boolean;
-  /** First and last due indices in [createdKey, yesterdayKey]. */
+  /** First and last due indices in [createdKey, endKey]. */
   rangeIndices: (
     createdKey: string,
-    yesterdayKey: string
+    endKey: string
   ) => { startIdx: number; endIdx: number } | null;
 }
 
@@ -44,7 +44,7 @@ function keyParts(key: string): [number, number, number] {
   return key.split("-").map(Number) as [number, number, number];
 }
 
-function utcDayNumber(key: string): number {
+export function utcDayNumber(key: string): number {
   const [year, month, day] = keyParts(key);
   return Math.floor(Date.UTC(year, month - 1, day) / 86_400_000) + SQLITE_JULIAN_DAY_OFFSET;
 }
@@ -54,7 +54,7 @@ function weekdayOfKey(key: string): number {
   return new Date(Date.UTC(year, month - 1, day)).getUTCDay();
 }
 
-function weekOrdinalForKey(key: string): number {
+export function weekOrdinalForKey(key: string): number {
   return Math.floor((utcDayNumber(key) - ((weekdayOfKey(key) + 6) % 7)) / 7);
 }
 
@@ -63,13 +63,13 @@ function addDaysKey(key: string, amount: number): string {
 }
 
 /** Monday-based week ordinal, matching {@link weekOrdinalForKey}. */
-function weekOrdinalSql(dateExpr: SQLWrapper): SQL {
+export function weekOrdinalSql(dateExpr: SQLWrapper): SQL {
   const day = sql`CAST(julianday(${dateExpr}) AS INTEGER)`;
   const weekday = sql`CAST(strftime('%w', ${dateExpr}) AS INTEGER)`;
   return sql`CAST((${day} - ((${weekday} + 6) % 7)) / 7 AS INTEGER)`;
 }
 
-function targetSql(habit: Habit): SQL {
+export function targetSql(habit: Habit): SQL {
   const target = targetUnits(habit);
   if (target == null) return sql`1 = 1`;
   return sql`COALESCE(${checkins.value}, 0) >= ${target}`;
@@ -86,7 +86,7 @@ function zeroAggregate(): ProfileLifetimeAggregate {
   return { completedCount: 0, longestStreak: 0 };
 }
 
-function buildDaySchedule(
+export function buildDaySchedule(
   habit: Habit,
   schedule: Schedule,
   createdKey: string
@@ -97,9 +97,9 @@ function buildDaySchedule(
       dueIndex: sql`CAST(julianday(${checkins.date}) AS INTEGER)`,
       dueIndexForKey: utcDayNumber,
       isDueKey: () => true,
-      rangeIndices: (startKey, yesterdayKey) => ({
+      rangeIndices: (startKey, endKey) => ({
         startIdx: utcDayNumber(startKey),
-        endIdx: utcDayNumber(yesterdayKey),
+        endIdx: utcDayNumber(endKey),
       }),
     };
   }
@@ -115,8 +115,8 @@ function buildDaySchedule(
       dueIndex: sql`CAST(${dayDiff} / ${interval} AS INTEGER)`,
       dueIndexForKey: (key) => Math.trunc((utcDayNumber(key) - createdDay) / interval),
       isDueKey: (key) => (utcDayNumber(key) - createdDay) % interval === 0,
-      rangeIndices: (_startKey, yesterdayKey) => {
-        const diff = utcDayNumber(yesterdayKey) - createdDay;
+      rangeIndices: (_startKey, endKey) => {
+        const diff = utcDayNumber(endKey) - createdDay;
         if (diff < 0) return null;
         return { startIdx: 0, endIdx: Math.floor(diff / interval) };
       },
@@ -159,11 +159,11 @@ function buildDaySchedule(
     dueIndex,
     dueIndexForKey,
     isDueKey: (key) => positionByWeekday.has(weekdayOfKey(key)),
-    rangeIndices: (startKey, yesterdayKey) => {
+    rangeIndices: (startKey, endKey) => {
       let startIdx: number | null = null;
       for (let offset = 0; offset < 7; offset++) {
         const key = addDaysKey(startKey, offset);
-        if (key > yesterdayKey) break;
+        if (key > endKey) break;
         if (positionByWeekday.has(weekdayOfKey(key))) {
           startIdx = dueIndexForKey(key);
           break;
@@ -172,7 +172,7 @@ function buildDaySchedule(
 
       let endIdx: number | null = null;
       for (let offset = 0; offset < 7; offset++) {
-        const key = addDaysKey(yesterdayKey, -offset);
+        const key = addDaysKey(endKey, -offset);
         if (key < startKey) break;
         if (positionByWeekday.has(weekdayOfKey(key))) {
           endIdx = dueIndexForKey(key);

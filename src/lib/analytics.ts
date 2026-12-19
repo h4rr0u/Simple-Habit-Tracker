@@ -59,14 +59,19 @@ function meetsTarget(habit: Habit, value: number | null | undefined): boolean {
  * the input for every analytics aggregation.
  *
  * Negative habits store slips, so their completion entries are inverted into
- * the scheduled days without a slip since the habit was created.
+ * the scheduled days without a slip since the habit was created. `today` pins
+ * that generation to the analysed day instead of the real clock.
  */
-export function buildHabitHistory(habit: Habit, rows: Checkin[]): HabitHistory {
+export function buildHabitHistory(
+  habit: Habit,
+  rows: Checkin[],
+  today: Date = new Date()
+): HabitHistory {
   if (habit.type === "negative") {
     return {
       habit,
       schedule: habit.schedule as unknown as Schedule,
-      effective: buildCompletionCheckins(habit, rows),
+      effective: buildCompletionCheckins(habit, rows, today),
     };
   }
 
@@ -209,7 +214,13 @@ export function getAverageRate(contributions: DayContribution[]): number {
 export function computeRecords(
   histories: HabitHistory[],
   from: Date,
-  to: Date
+  to: Date,
+  /**
+   * All-time longest streaks computed outside this module (SQLite
+   * aggregates). When omitted the pure streak engine is used, which keeps this
+   * module usable as the analytics oracle.
+   */
+  longestStreaks?: ReadonlyMap<number, number>
 ): AnalyticsRecords {
   const stats: (HabitRecordStat & { scheduled: number })[] = histories.map((history) => {
     const contributions = buildDayContributions([history], from, to);
@@ -223,11 +234,18 @@ export function computeRecords(
       habitId: history.habit.id,
       name: history.habit.name,
       color: history.habit.color,
-      longestStreak: calculateLongestStreak(
-        history.effective,
-        history.schedule,
-        history.habit.createdAt
-      ),
+      longestStreak: longestStreaks
+        ? (longestStreaks.get(history.habit.id) ??
+          calculateLongestStreak(
+            history.effective,
+            history.schedule,
+            history.habit.createdAt
+          ))
+        : calculateLongestStreak(
+            history.effective,
+            history.schedule,
+            history.habit.createdAt
+          ),
       completionRate: scheduled === 0 ? 0 : completed / scheduled,
       scheduled,
     };
