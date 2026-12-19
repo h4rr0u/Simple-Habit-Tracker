@@ -1,9 +1,9 @@
 import { addDays, format, startOfDay } from "date-fns";
-import { asc, inArray, isNull } from "drizzle-orm";
+import { and, asc, gte, inArray, isNull } from "drizzle-orm";
 
 import { db } from "@/db";
 import { getAnalyticsLongestStreaks } from "@/db/analytics-aggregates";
-import { getLongTermStats } from "@/db/queries";
+import { getHabitSchedule, getLongTermStats } from "@/db/queries";
 import { checkins, habits, type Checkin } from "@/db/schema";
 import {
   buildDayContributions,
@@ -16,6 +16,7 @@ import {
   type HabitHistory,
 } from "@/lib/analytics";
 import { computeCorrelations, type CorrelationResult } from "@/lib/correlations";
+import { fromKey, weekKeyOf } from "@/lib/date-key";
 import type { LongTermPeriod, LongTermStats } from "@/lib/long-term-stats";
 import { computeTimePatternStats, type TimePatternStats } from "@/lib/time-stats";
 import type { AnalyticsData, HabitSummary } from "@/types/analytics";
@@ -78,15 +79,30 @@ export async function loadAnalyticsData({
     ? allHabitRows.filter((habit) => habit.id === habitId)
     : allHabitRows;
 
+  // The oldest visible block is the 365-day year heatmap; scrollback reads
+  // (period 7/30/90, fixed 90-day correlations/time patterns) are all inside
+  // it. All-time records come from SQLite aggregates, not raw rows. Weekly
+  // quotas are earned per whole ISO week, so the first visible week is read
+  // from its Monday to keep the partial week exact.
+  const heatmapStart = addDays(today, -364);
+  const windowStartKey = allHabitRows.some(
+    (habit) => getHabitSchedule(habit).mode === "weekly"
+  )
+    ? weekKeyOf(heatmapStart)
+    : format(heatmapStart, "yyyy-MM-dd");
+
   const rowsByHabit = new Map<number, Checkin[]>();
   if (allHabitRows.length > 0) {
     const rows = await db
       .select()
       .from(checkins)
       .where(
-        inArray(
-          checkins.habitId,
-          allHabitRows.map((habit) => habit.id)
+        and(
+          inArray(
+            checkins.habitId,
+            allHabitRows.map((habit) => habit.id)
+          ),
+          gte(checkins.date, windowStartKey)
         )
       )
       .orderBy(asc(checkins.date));
@@ -98,7 +114,12 @@ export async function loadAnalyticsData({
   }
 
   const histories: HabitHistory[] = habitRows.map((habit) =>
-    buildHabitHistory(habit, rowsByHabit.get(habit.id) ?? [], today)
+    buildHabitHistory(
+      habit,
+      rowsByHabit.get(habit.id) ?? [],
+      today,
+      fromKey(windowStartKey)
+    )
   );
 
   const from = addDays(today, -(periodDays - 1));
@@ -145,7 +166,7 @@ export async function loadAnalyticsData({
       scheduledTotal,
       // Records stay global (across all habits) regardless of the filter.
       records: computeRecords(histories, from, today, longestStreaks),
-      year: buildYearCells(histories, addDays(today, -364), today),
+      year: buildYearCells(histories, heatmapStart, today),
     },
     habits: allHabitRows.map((habit) => ({ id: habit.id, name: habit.name })),
     hasScope: habitRows.length > 0,

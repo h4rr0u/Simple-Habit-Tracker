@@ -69,6 +69,21 @@ describe("buildHabitHistory", () => {
       key(2025, 11, 4),
     ]);
   });
+
+  it("starts generated negative clean days at the given lower bound", () => {
+    const negative = habit({ type: "negative", createdAt: new Date(2020, 0, 1) });
+    const history = buildHabitHistory(
+      negative,
+      [],
+      new Date(2025, 10, 5),
+      new Date(2025, 10, 3)
+    );
+    expect(history.effective.map((c) => c.date)).toEqual([
+      key(2025, 11, 3),
+      key(2025, 11, 4),
+      key(2025, 11, 5),
+    ]);
+  });
 });
 
 describe("buildDayContributions", () => {

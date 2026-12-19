@@ -2,10 +2,7 @@ import { eachDayOfInterval, startOfDay } from "date-fns";
 
 import type { Checkin, Habit } from "@/db/schema";
 import { fromKey, toKey, weekKeyOf } from "@/lib/date-key";
-import {
-  buildCompletionCheckins,
-  meetsHabitTarget,
-} from "@/lib/habit-target";
+import { buildCompletionCheckinsSince, meetsHabitTarget } from "@/lib/habit-target";
 import type {
   AnalyticsRecords,
   DailyCompletionPoint,
@@ -59,19 +56,26 @@ function meetsTarget(habit: Habit, value: number | null | undefined): boolean {
  * the input for every analytics aggregation.
  *
  * Negative habits store slips, so their completion entries are inverted into
- * the scheduled days without a slip since the habit was created. `today` pins
- * that generation to the analysed day instead of the real clock.
+ * the scheduled days without a slip since the habit was created (or `from`
+ * when a bounded reader only needs completions from that day on). `today`
+ * pins that generation to the analysed day instead of the real clock.
  */
 export function buildHabitHistory(
   habit: Habit,
   rows: Checkin[],
-  today: Date = new Date()
+  today: Date = new Date(),
+  from?: Date
 ): HabitHistory {
   if (habit.type === "negative") {
     return {
       habit,
       schedule: habit.schedule as unknown as Schedule,
-      effective: buildCompletionCheckins(habit, rows, today),
+      effective: buildCompletionCheckinsSince(
+        habit,
+        rows,
+        from ?? habit.createdAt,
+        today
+      ),
     };
   }
 

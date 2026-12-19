@@ -479,6 +479,27 @@ function captureDbRows(): { rows: unknown[]; stop: () => void } {
   };
 }
 
+/**
+ * Extracts ISO check-in dates that left SQLite. Drizzle selects arrive as raw
+ * value arrays; aggregate rows (long-term months, longest streaks) carry no
+ * check-in ISO date and are excluded.
+ */
+function rawCheckinDatesFrom(rows: unknown[]): string[] {
+  const isoDate = /^\d{4}-\d{2}-\d{2}$/;
+  const dates: string[] = [];
+  for (const row of rows) {
+    const values = Array.isArray(row)
+      ? row
+      : row !== null && typeof row === "object"
+        ? Object.values(row)
+        : [];
+    for (const value of values) {
+      if (typeof value === "string" && isoDate.test(value)) dates.push(value);
+    }
+  }
+  return dates;
+}
+
 /** Independent oracle: the pure streak engine over the raw rows. */
 async function pureLongestStreaks(): Promise<Map<number, number>> {
   const activeHabits = await db
@@ -558,6 +579,55 @@ describe("loadAnalyticsData SQLite integration", () => {
         expect(actual).toEqual(expected);
       }
     }
+  });
+
+  it("bounds raw check-in reads to the 365-day analytics window", async () => {
+    await seedFixture();
+
+    const capture = captureDbRows();
+    let actual: Awaited<ReturnType<typeof loadAnalyticsData>>;
+    try {
+      actual = await loadAnalyticsData({ periodDays: 30, habitId: null, today: NOW, trend: "12" });
+    } finally {
+      capture.stop();
+    }
+
+    // Raw check-in rows may only leave SQLite inside the year heatmap window.
+    // The first visible ISO week is read from its Monday (2025-12-15): weekly
+    // quotas are earned per whole week, so a partial week would shift the
+    // completion day.
+    const rawCheckinDates = rawCheckinDatesFrom(capture.rows);
+    expect(rawCheckinDates.length).toBeGreaterThan(0);
+    expect(rawCheckinDates.sort()[0]).toBe("2025-12-15");
+
+    // Bounding the reads must leave every visible analytics output unchanged.
+    const expected = await buildOracle({ periodDays: 30, habitId: null, trend: "12" });
+    expect(actual).toEqual(expected);
+  });
+
+  it("starts raw reads at the 365-day boundary when no habit is weekly", async () => {
+    const daily = await addHabit({
+      name: "Daily only",
+      type: "binary",
+      schedule: { mode: "daily" },
+      createdAt: new Date(2024, 0, 1, 9),
+    });
+    await seedCheckins(
+      keyRange("2024-01-01", "2026-12-15").map((date) => ({ habitId: daily.id, date }))
+    );
+
+    const capture = captureDbRows();
+    let actual: Awaited<ReturnType<typeof loadAnalyticsData>>;
+    try {
+      actual = await loadAnalyticsData({ periodDays: 30, habitId: null, today: NOW, trend: "12" });
+    } finally {
+      capture.stop();
+    }
+
+    const rawCheckinDates = rawCheckinDatesFrom(capture.rows);
+    expect(rawCheckinDates.length).toBeGreaterThan(0);
+    expect(rawCheckinDates.sort()[0]).toBe("2025-12-16");
+    expect(actual.hasScope).toBe(true);
   });
 
   it("matches the pure analytics modules for the 12/36/60-month trend windows", async () => {
