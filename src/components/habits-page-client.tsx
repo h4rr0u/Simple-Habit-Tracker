@@ -27,9 +27,9 @@ import { toast } from "sonner";
 import { moveHabitsAction } from "@/actions/habits";
 import { DraggableHabitCard } from "@/components/draggable-habit-card";
 import { HabitCard } from "@/components/habit-card";
-import { HabitFormDialog } from "@/components/habit-form-dialog";
 import { HabitTemplateGallery } from "@/components/habit-template-gallery";
 import { useLanguage } from "@/components/language-provider";
+import { LazyHabitFormDialog } from "@/components/lazy-habit-form-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -425,7 +425,7 @@ export function HabitsPageClient({ today, cards }: HabitsPageClientProps) {
         onOpenChange={setTemplateGalleryOpen}
         onSelect={handleTemplateSelect}
       />
-      <HabitFormDialog
+      <LazyHabitFormDialog
         open={dialogOpen}
         onOpenChange={handleFormOpenChange}
         template={selectedTemplate}

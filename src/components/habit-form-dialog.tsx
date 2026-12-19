@@ -239,7 +239,7 @@ function toFormValues(
   };
 }
 
-interface HabitFormDialogProps {
+export interface HabitFormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** When set, the dialog edits this habit instead of creating a new one. */

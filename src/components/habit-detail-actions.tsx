@@ -6,9 +6,9 @@ import { Archive, Pencil } from "lucide-react";
 import { toast } from "sonner";
 
 import { archiveHabitAction } from "@/actions/habits";
-import { HabitFormDialog } from "@/components/habit-form-dialog";
 import { notifyHabitMutation } from "@/components/habit-sync";
 import { useLanguage } from "@/components/language-provider";
+import { LazyHabitFormDialog } from "@/components/lazy-habit-form-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -70,7 +70,7 @@ export function HabitDetailActions({ habit, categories }: HabitDetailActionsProp
         {t("common.archive")}
       </Button>
 
-      <HabitFormDialog
+      <LazyHabitFormDialog
         open={editOpen}
         onOpenChange={setEditOpen}
         habit={habit}
