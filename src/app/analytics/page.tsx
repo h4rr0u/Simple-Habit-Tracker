@@ -2,18 +2,17 @@ import { z } from "zod";
 
 import { AnalyticsView } from "@/components/analytics/analytics-view";
 import { LONG_TERM_PERIODS } from "@/lib/long-term-stats";
-import { loadAnalyticsData } from "./analytics-data";
+import { loadCachedAnalyticsData } from "./analytics-data";
 
 /**
  * Analytics page: completion charts, records and the year heatmap.
  *
- * All aggregations run in a Server Component over direct Drizzle queries and
- * are read live on every request, so changes made in another tab or by the
- * Telegram bot show up as soon as the view is refreshed. Rendering is
- * delegated to the client `AnalyticsView`, which owns the translated labels.
+ * All aggregations run in a Server Component over direct Drizzle queries. The
+ * loaded page data is cached in process for 60 seconds and cleared immediately
+ * by successful Server Actions, so changes made in another tab or by the
+ * Telegram bot show up within a minute. Rendering is delegated to the client
+ * `AnalyticsView`, which owns the translated labels.
  */
-
-export const dynamic = "force-dynamic";
 
 const PERIOD_CHOICES = ["7", "30", "90"] as const;
 
@@ -52,7 +51,7 @@ export default async function AnalyticsPage({
     correlations,
     timePatterns,
     longTerm,
-  } = await loadAnalyticsData({
+  } = await loadCachedAnalyticsData({
     periodDays,
     habitId,
     today: new Date(),

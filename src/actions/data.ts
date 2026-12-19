@@ -28,6 +28,7 @@ import {
   type ActionResult,
 } from "@/lib/action-result";
 import { scheduleSchema } from "@/lib/schedule-schema";
+import { invalidatePageCache } from "@/lib/page-cache";
 
 /**
  * Server Actions for full-data export / import (backups and migration) in
@@ -399,6 +400,7 @@ export async function importDataAction(
     return { ok: false, error: toErrorMessage(error) };
   }
 
+  invalidatePageCache();
   revalidatePath("/", "layout");
   return {
     ok: true,

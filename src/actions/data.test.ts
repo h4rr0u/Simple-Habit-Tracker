@@ -15,6 +15,7 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
 import { db } from "@/db/index";
 import { checkins, habits, reminderLog, reminders, settings, userPreferences } from "@/db/schema";
+import { cachedPageData, resetPageCache } from "@/lib/page-cache";
 import { exportDataAction, importDataAction } from "./data";
 
 const migrationsDir = fileURLToPath(new URL("../../drizzle/", import.meta.url));
@@ -337,6 +338,46 @@ describe("JSON backup actions", () => {
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error).toMatch(/unique|constraint/i);
     expect(await tableSnapshot()).toEqual(before);
+  });
+});
+
+describe("profile and analytics cache after import", () => {
+  async function loadsAround(action: () => Promise<unknown>) {
+    const loadProfile = vi.fn().mockResolvedValue("profile");
+    const loadAnalytics = vi.fn().mockResolvedValue("analytics");
+    const read = async (now: number) => {
+      await cachedPageData("profile", "probe", loadProfile, now);
+      await cachedPageData("analytics", "probe", loadAnalytics, now);
+    };
+
+    await read(0);
+    await action();
+    await read(1_000);
+
+    return {
+      profile: loadProfile.mock.calls.length,
+      analytics: loadAnalytics.mock.calls.length,
+    };
+  }
+
+  beforeEach(() => {
+    resetPageCache();
+  });
+
+  it("invalidates both pages after a successful import", async () => {
+    const loads = await loadsAround(() =>
+      importDataAction({ json: JSON.stringify(validBackup()) })
+    );
+
+    expect(loads).toEqual({ profile: 2, analytics: 2 });
+  });
+
+  it("leaves both pages cached when the import is rejected", async () => {
+    const loads = await loadsAround(() =>
+      importDataAction({ json: JSON.stringify(validBackup({ version: 3 })) })
+    );
+
+    expect(loads).toEqual({ profile: 1, analytics: 1 });
   });
 });
 

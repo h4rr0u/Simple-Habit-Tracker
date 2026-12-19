@@ -6,6 +6,7 @@ import { getProfileLifetimeAggregates } from "@/db/profile-aggregates";
 import { getFreezeHistories, listHabits } from "@/db/queries";
 import { checkins, type Checkin, type Habit } from "@/db/schema";
 import { WEEK_STARTS_ON, fromKey, toKey } from "@/lib/date-key";
+import { cachedPageData } from "@/lib/page-cache";
 import {
   buildCompletionCheckins,
   buildCompletionCheckinsSince,
@@ -156,4 +157,18 @@ export async function loadProfileStats(now: Date): Promise<ProfileStats> {
   }
 
   return calculateProfileStatsFromLifetime(habits, aggregates, currentBestStreak);
+}
+
+/**
+ * Cached entry point used by the profile page: values are reused for up to
+ * 60 seconds and cleared immediately by successful habit, check-in, freeze and
+ * import actions. The day key keeps a cache entry from spanning midnight.
+ */
+export async function loadCachedProfileStats(now: Date): Promise<ProfileStats> {
+  return cachedPageData(
+    "profile",
+    toKey(startOfDay(now)),
+    () => loadProfileStats(now),
+    now.getTime()
+  );
 }

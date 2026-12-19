@@ -18,6 +18,7 @@ import {
 import { computeCorrelations, type CorrelationResult } from "@/lib/correlations";
 import { fromKey, weekKeyOf } from "@/lib/date-key";
 import type { LongTermPeriod, LongTermStats } from "@/lib/long-term-stats";
+import { cachedPageData } from "@/lib/page-cache";
 import { computeTimePatternStats, type TimePatternStats } from "@/lib/time-stats";
 import type { AnalyticsData, HabitSummary } from "@/types/analytics";
 
@@ -174,4 +175,28 @@ export async function loadAnalyticsData({
     timePatterns,
     longTerm,
   };
+}
+
+/**
+ * Cached entry point used by the analytics page: results for the same period,
+ * habit filter, trend window and day are reused for up to 60 seconds, and
+ * successful habit, check-in, freeze and import actions clear them immediately.
+ */
+export async function loadCachedAnalyticsData(
+  options: AnalyticsLoadOptions
+): Promise<AnalyticsPageData> {
+  const dayKey = format(startOfDay(options.today), "yyyy-MM-dd");
+  const key = [
+    options.periodDays,
+    options.habitId ?? "all",
+    options.trend,
+    dayKey,
+  ].join(":");
+
+  return cachedPageData(
+    "analytics",
+    key,
+    () => loadAnalyticsData(options),
+    options.today.getTime()
+  );
 }

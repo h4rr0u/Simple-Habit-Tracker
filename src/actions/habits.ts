@@ -23,6 +23,7 @@ import {
   type ActionResult,
 } from "@/lib/action-result";
 import { HABIT_GRID_COLUMNS } from "@/lib/habit-grid";
+import { invalidatePageCache } from "@/lib/page-cache";
 import { scheduleSchema } from "@/lib/schedule-schema";
 import type { Schedule } from "@/types/schedule";
 
@@ -140,6 +141,9 @@ const setCheckinValueSchema = z.object({
  * @param habitId When known, revalidates that habit's detail page as well.
  */
 function revalidateDashboard(habitId?: number): void {
+  // /profile and /analytics cache their reads for 60 seconds; clear them now so
+  // the Owner's own successful change is never served stale.
+  invalidatePageCache();
   try {
     revalidatePath("/");
     revalidatePath("/habits");

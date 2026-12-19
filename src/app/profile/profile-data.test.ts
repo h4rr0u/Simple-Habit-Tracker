@@ -16,7 +16,8 @@ const dbPath = vi.hoisted(() => {
 import { db } from "@/db";
 import { checkins, habits, settings } from "@/db/schema";
 import { calculateProfileStats } from "@/lib/xp";
-import { loadProfileStats } from "./profile-data";
+import { resetPageCache } from "@/lib/page-cache";
+import { loadCachedProfileStats, loadProfileStats } from "./profile-data";
 import type { FreezeHistory } from "@/lib/streaks";
 import type { Checkin, Habit, NewHabit } from "@/db/schema";
 
@@ -459,6 +460,44 @@ describe("loadProfileStats SQLite integration", () => {
     const expected = calculateProfileStats([], [], new Map(), now);
     await expect(loadProfileStats(now)).resolves.toEqual(expected);
     expect(await snapshot()).toEqual(seeded);
+  });
+});
+
+describe("loadCachedProfileStats freshness", () => {
+  beforeEach(() => {
+    resetPageCache();
+  });
+
+  it("reuses the cached read for 60 seconds and then shows an external write", async () => {
+    const now = new Date(2026, 11, 15, 12);
+    const [habit] = await db
+      .insert(habits)
+      .values({
+        name: "Daily",
+        type: "binary",
+        schedule: { mode: "daily" },
+        createdAt: new Date(2026, 11, 1, 9),
+      })
+      .returning();
+
+    const first = await loadCachedProfileStats(now);
+    expect(first.completedCount).toBe(0);
+
+    // An external writer, such as the Telegram bot, is not going through a
+    // Server Action, so only the 60-second expiry can reveal this row.
+    await db.insert(checkins).values({
+      habitId: habit.id,
+      date: "2026-12-14",
+      value: null,
+    });
+
+    const cached = await loadCachedProfileStats(new Date(now.getTime() + 59_000));
+    expect(cached.completedCount).toBe(0);
+
+    const refreshed = await loadCachedProfileStats(
+      new Date(now.getTime() + 60_001)
+    );
+    expect(refreshed.completedCount).toBe(1);
   });
 });
 

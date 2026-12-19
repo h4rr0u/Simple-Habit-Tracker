@@ -24,14 +24,20 @@ import {
   getHabitById,
   incrementCheckin,
   moveHabits,
+  syncAllFreezes,
+  syncHabitFreezes,
+  toggleCheckin,
   updateHabit,
   upsertCheckin,
 } from "@/db/queries";
+import { cachedPageData, resetPageCache } from "@/lib/page-cache";
 import {
   createHabitAction,
   incrementCheckinAction,
   incrementReminderCheckinAction,
   moveHabitsAction,
+  syncFreezesAction,
+  toggleCheckinAction,
   updateHabitAction,
 } from "./habits";
 
@@ -306,5 +312,83 @@ describe("moveHabitsAction", () => {
 
     expect(result.ok).toBe(false);
     expect(moveHabits).not.toHaveBeenCalled();
+  });
+});
+
+describe("profile and analytics cache invalidation", () => {
+  /**
+   * Seeds both page caches, runs the action, then reads again inside the
+   * 60-second window: a second load means the action invalidated the cache.
+   */
+  async function loadsAround(action: () => Promise<unknown>) {
+    const loadProfile = vi.fn().mockResolvedValue("profile");
+    const loadAnalytics = vi.fn().mockResolvedValue("analytics");
+    const read = async (now: number) => {
+      await cachedPageData("profile", "probe", loadProfile, now);
+      await cachedPageData("analytics", "probe", loadAnalytics, now);
+    };
+
+    await read(0);
+    await action();
+    await read(1_000);
+
+    return {
+      profile: loadProfile.mock.calls.length,
+      analytics: loadAnalytics.mock.calls.length,
+    };
+  }
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    resetPageCache();
+    vi.mocked(syncHabitFreezes).mockResolvedValue(0);
+  });
+
+  it("invalidates both pages after a habit is created", async () => {
+    vi.mocked(createHabit).mockResolvedValue(makeHabit());
+
+    const loads = await loadsAround(() =>
+      createHabitAction({ name: "New habit", schedule: { mode: "daily" } })
+    );
+
+    expect(loads).toEqual({ profile: 2, analytics: 2 });
+  });
+
+  it("leaves both pages cached when the mutation throws", async () => {
+    vi.mocked(createHabit).mockRejectedValue(new Error("database is locked"));
+
+    const loads = await loadsAround(() =>
+      createHabitAction({ name: "New habit", schedule: { mode: "daily" } })
+    );
+
+    expect(loads).toEqual({ profile: 1, analytics: 1 });
+  });
+
+  it("leaves both pages cached when validation fails", async () => {
+    const loads = await loadsAround(() =>
+      createHabitAction({ name: "", schedule: { mode: "daily" } })
+    );
+
+    expect(loads).toEqual({ profile: 1, analytics: 1 });
+    expect(createHabit).not.toHaveBeenCalled();
+  });
+
+  it("invalidates both pages after a check-in is toggled", async () => {
+    vi.mocked(getHabitById).mockResolvedValue(makeHabit({ type: "binary" }));
+    vi.mocked(toggleCheckin).mockResolvedValue("checked");
+
+    const loads = await loadsAround(() =>
+      toggleCheckinAction({ habitId: 1, date: "2026-12-15" })
+    );
+
+    expect(loads).toEqual({ profile: 2, analytics: 2 });
+  });
+
+  it("invalidates both pages after freeze state is reconciled", async () => {
+    vi.mocked(syncAllFreezes).mockResolvedValue(0);
+
+    const loads = await loadsAround(() => syncFreezesAction());
+
+    expect(loads).toEqual({ profile: 2, analytics: 2 });
   });
 });

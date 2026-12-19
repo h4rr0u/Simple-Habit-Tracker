@@ -27,9 +27,10 @@ import {
 } from "@/lib/analytics";
 import { computeCorrelations } from "@/lib/correlations";
 import type { LongTermPeriod } from "@/lib/long-term-stats";
+import { resetPageCache } from "@/lib/page-cache";
 import { calculateLongestStreak } from "@/lib/streaks";
 import { computeTimePatternStats } from "@/lib/time-stats";
-import { loadAnalyticsData } from "./analytics-data";
+import { loadAnalyticsData, loadCachedAnalyticsData } from "./analytics-data";
 
 const migrationsDir = fileURLToPath(new URL("../../../drizzle/", import.meta.url));
 
@@ -681,6 +682,87 @@ describe("loadAnalyticsData SQLite integration", () => {
       trend: "12",
     });
     expect(archived.hasScope).toBe(false);
+  });
+});
+
+describe("loadCachedAnalyticsData freshness", () => {
+  beforeEach(() => {
+    resetPageCache();
+  });
+
+  it("reuses the cached read per filter for 60 seconds and then shows an external write", async () => {
+    await seedFixture();
+
+    const first = await loadCachedAnalyticsData({
+      periodDays: 30,
+      habitId: null,
+      today: NOW,
+      trend: "12",
+    });
+    expect(first.hasScope).toBe(true);
+    const baselineHabitCount = first.habits.length;
+
+    // External writer: no Server Action, so only the 60-second expiry applies.
+    const [extra] = await db
+      .insert(habits)
+      .values({
+        name: "External habit",
+        type: "binary",
+        schedule: { mode: "daily" },
+        createdAt: NOW,
+      })
+      .returning();
+
+    const cached = await loadCachedAnalyticsData({
+      periodDays: 30,
+      habitId: null,
+      today: new Date(NOW.getTime() + 59_000),
+      trend: "12",
+    });
+    expect(cached.habits).toHaveLength(baselineHabitCount);
+
+    const refreshed = await loadCachedAnalyticsData({
+      periodDays: 30,
+      habitId: null,
+      today: new Date(NOW.getTime() + 60_001),
+      trend: "12",
+    });
+    expect(refreshed.habits.map((habit) => habit.id)).toContain(extra.id);
+  });
+
+  it("keeps a filtered view fresh after the 60-second window", async () => {
+    const fixture = await seedFixture();
+    const options = {
+      periodDays: 30,
+      habitId: fixture.daily.id,
+      today: NOW,
+      trend: "12" as const,
+    };
+    const rateOn = (
+      result: Awaited<ReturnType<typeof loadCachedAnalyticsData>>,
+      date: string
+    ) => result.data.daily.find((point) => point.date === date)?.rate;
+
+    const first = await loadCachedAnalyticsData(options);
+    expect(rateOn(first, "2026-12-10")).toBe(0);
+
+    await db.insert(checkins).values({
+      habitId: fixture.daily.id,
+      date: "2026-12-10",
+      value: null,
+    });
+
+    const cached = await loadCachedAnalyticsData({
+      ...options,
+      today: new Date(NOW.getTime() + 59_000),
+    });
+    expect(rateOn(cached, "2026-12-10")).toBe(0);
+
+    const refreshed = await loadCachedAnalyticsData({
+      ...options,
+      today: new Date(NOW.getTime() + 60_001),
+    });
+    expect(rateOn(refreshed, "2026-12-10")).toBe(1);
   });
 });
 
