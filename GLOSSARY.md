@@ -35,3 +35,27 @@ _Avoid_: Status, mode
 **Pending restart**:
 A saved **Bot connection** change that takes effect only after the app restarts; until then the running bot keeps its previous token, binding and enabled state.
 _Avoid_: Unsaved change, reload
+
+**Current streak**:
+The run of consecutive scheduled completions ending at today; an unchecked current day is still pending, and a missed scheduled day ends the run unless a **Streak freeze** covers it.
+_Avoid_: Active streak, live streak
+
+**Streak freeze**:
+A stored allowance that covers a missed scheduled period so the **Current streak** is preserved without counting that period as a completion.
+_Avoid_: Streak pause, streak skip
+
+**Longest streak record**:
+The greatest number of consecutive scheduled completions ever achieved by any active habit.
+_Avoid_: Personal best streak, all-time streak
+
+**Completion-rate records**:
+The highest and lowest completion rates among habits with scheduled days in the selected analytics period.
+_Avoid_: Most consistent habit, worst habit
+
+**Experience points (XP)**:
+Points earned from valid habit completions and completion streak milestones; the total determines the **Level**.
+_Avoid_: Score, points
+
+**Level**:
+The progression rank derived from a person's total **Experience points (XP)**.
+_Avoid_: Rank, tier

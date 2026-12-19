@@ -21,6 +21,12 @@ export interface ProfileStats {
   longestBestStreak: number;
 }
 
+/** Lifetime per-habit counts computed without loading check-in history. */
+export interface ProfileLifetimeAggregate {
+  completedCount: number;
+  longestStreak: number;
+}
+
 function weekKey(value: string): string {
   return toKey(startOfWeek(fromKey(value), { weekStartsOn: 1 }));
 }
@@ -149,6 +155,47 @@ export function calculateProfileStats(
       if (longest >= 7) baseXp += 50;
       if (longest >= 30) baseXp += 50;
       if (longest >= 100) baseXp += 50;
+    }
+  }
+
+  const totalXp = totalXpOverride ?? baseXp;
+  return {
+    totalXp,
+    ...levelForXp(totalXp),
+    completedCount,
+    currentBestStreak,
+    longestBestStreak,
+  };
+}
+
+/**
+ * Build profile stats from pre-aggregated lifetime counts plus an already
+ * computed best current streak. Mirrors {@link calculateProfileStats} XP,
+ * completion and milestone rules exactly.
+ */
+export function calculateProfileStatsFromLifetime(
+  habits: Habit[],
+  aggregates: ReadonlyMap<number, ProfileLifetimeAggregate>,
+  currentBestStreak: number,
+  totalXpOverride?: number
+): ProfileStats {
+  let baseXp = 0;
+  let completedCount = 0;
+  let longestBestStreak = 0;
+
+  for (const habit of habits) {
+    const aggregate = aggregates.get(habit.id) ?? {
+      completedCount: 0,
+      longestStreak: 0,
+    };
+    completedCount += aggregate.completedCount;
+    baseXp += aggregate.completedCount * 10;
+    longestBestStreak = Math.max(longestBestStreak, aggregate.longestStreak);
+
+    if (habit.type !== "negative") {
+      if (aggregate.longestStreak >= 7) baseXp += 50;
+      if (aggregate.longestStreak >= 30) baseXp += 50;
+      if (aggregate.longestStreak >= 100) baseXp += 50;
     }
   }
 

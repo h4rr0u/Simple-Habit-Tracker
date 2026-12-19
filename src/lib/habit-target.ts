@@ -75,7 +75,7 @@ export function isHabitDayComplete(
  */
 export function buildCompletionCheckins(
   habit: Habit,
-  checkins: Checkin[],
+  checkins: ReadonlyArray<Pick<Checkin, "date" | "value">>,
   today: Date = new Date()
 ): CompletionCheckin[] {
   if (habit.type !== "negative") {
@@ -87,9 +87,36 @@ export function buildCompletionCheckins(
       }));
   }
 
+  return buildNegativeCompletionCheckins(habit, checkins, habit.createdAt, today);
+}
+
+/**
+ * Like {@link buildCompletionCheckins}, but starts negative-habit clean-day
+ * generation at `from`. Used by bounded readers that fetch only a window of
+ * slips; week boundaries are preserved so weekly quotas still align.
+ */
+export function buildCompletionCheckinsSince(
+  habit: Habit,
+  checkins: ReadonlyArray<Pick<Checkin, "date" | "value">>,
+  from: Date,
+  today: Date = new Date()
+): CompletionCheckin[] {
+  if (habit.type !== "negative") {
+    return buildCompletionCheckins(habit, checkins, today);
+  }
+
+  return buildNegativeCompletionCheckins(habit, checkins, from, today);
+}
+
+function buildNegativeCompletionCheckins(
+  habit: Habit,
+  checkins: ReadonlyArray<Pick<Checkin, "date" | "value">>,
+  from: Date,
+  today: Date
+): CompletionCheckin[] {
   const schedule = habit.schedule as unknown as Schedule;
   const slips = new Set(checkins.map((checkin) => checkin.date));
-  const start = startOfDay(habit.createdAt);
+  const start = startOfDay(from);
   const end = startOfDay(today);
   if (start > end) return [];
 
