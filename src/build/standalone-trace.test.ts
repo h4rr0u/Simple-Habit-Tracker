@@ -7,7 +7,8 @@ import { describe, expect, it } from "vitest";
  * Guards the production trace against bundling generated or private project
  * directories. `next build` runs a dynamic require of the SQLite path, so the
  * tracer follows `./data/**` (real user DBs) unless excluded, and it picks up
- * the whole `src-tauri/` Cargo tree unless pinned out.
+ * the whole `src-tauri/` Cargo tree unless pinned out. The installer folder is
+ * traced the same way through `process.cwd()` in the autostart route.
  *
  * Requires a build to be present; skipped on a clean checkout.
  */
@@ -28,6 +29,8 @@ const FORBIDDEN = [
   /(^|\/)desktop\//,
   /(^|\/)data\//,
   /(^|\/)backup\//,
+  // Release-only output; never executed by the packaged app.
+  /(^|\/)installer\//,
 ];
 
 describe.skipIf(!hasBuild)("standalone output tracing", () => {

@@ -42,6 +42,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { copyStandalone } from "./copy-static.mjs";
+import { findExcludedArtifacts, pruneExcludedArtifacts } from "./runtime-contents.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const DESKTOP_DIR = join(ROOT, "desktop");
@@ -372,6 +373,21 @@ function requireFile(path) {
   if (!existsSync(path)) fail(`Expected runtime file is missing: ${path}`);
 }
 
+/**
+ * The packaged app never executes installer artifacts (release-only output),
+ * `sharp`/libvips (no route uses `next/image`) or TypeScript (the standalone
+ * server embeds its config). Prune them and fail if anything survives, so a
+ * trace regression cannot silently grow every future release.
+ */
+function verifyExcludedRuntimeContents() {
+  const removed = pruneExcludedArtifacts(PACKAGE_DIR);
+  if (removed.length > 0) log(`Pruned unreachable runtime trees: ${removed.join(", ")}`);
+  const offenders = findExcludedArtifacts(PACKAGE_DIR);
+  if (offenders.length > 0) {
+    fail(`Refusing to package unreachable runtime trees:\n  ${offenders.join("\n  ")}`);
+  }
+}
+
 /** Builds and stages the runtime resources. */
 async function stageRuntime({ workspace, standaloneDir, fast, node }) {
   rmSync(PACKAGE_DIR, { recursive: true, force: true });
@@ -418,6 +434,7 @@ async function stageRuntime({ workspace, standaloneDir, fast, node }) {
   requireFile(join(PACKAGE_DIR, "drizzle", "meta", "_journal.json"));
 
   verifyCleanRuntime();
+  verifyExcludedRuntimeContents();
   log(`Runtime staged in ${PACKAGE_DIR}`);
 }
 

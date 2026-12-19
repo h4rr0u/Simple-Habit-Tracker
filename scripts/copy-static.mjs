@@ -9,7 +9,9 @@
  *   - `public/`      -> `.next/standalone/public` (static files, if present),
  *   - `drizzle/`     -> `.next/standalone/drizzle` (runtime migrations),
  *   - ensures the better-sqlite3 native addon is present in the traced tree,
- *   - removes auto-copied `.env*` files so no secrets ship in the package.
+ *   - removes auto-copied `.env*` files so no secrets ship in the package,
+ *   - prunes trees the runtime never executes (installer artifacts, sharp/libvips,
+ *     TypeScript) via `runtime-contents.mjs`.
  *
  * CLI:    node scripts/copy-static.mjs [projectDir]
  * Module: import { copyStandalone } from "./scripts/copy-static.mjs"
@@ -20,6 +22,8 @@
 import { cpSync, existsSync, readdirSync, rmSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { pruneExcludedArtifacts } from "./runtime-contents.mjs";
 
 const ENV_FILE = /^\.env(\..*)?$/;
 const NATIVE_ADDON = "better_sqlite3.node";
@@ -62,7 +66,7 @@ function stripEnvFiles(root) {
  * Completes the standalone bundle for a built project.
  *
  * @param {string} [projectDir=process.cwd()] Project root containing `.next`.
- * @returns {{ standaloneDir: string; copied: string[]; envFilesRemoved: string[]; nativeAddon: string }} Report.
+ * @returns {{ standaloneDir: string; copied: string[]; envFilesRemoved: string[]; excludedRemoved: string[]; nativeAddon: string }} Report.
  */
 export function copyStandalone(projectDir = process.cwd()) {
   const root = resolve(projectDir);
@@ -120,7 +124,11 @@ export function copyStandalone(projectDir = process.cwd()) {
 
   const envFilesRemoved = stripEnvFiles(standaloneDir);
 
-  return { standaloneDir, copied, envFilesRemoved, nativeAddon };
+  // The tracer can follow `process.cwd()` and Next's optional deps; none of
+  // these trees is executed by the packaged app.
+  const excludedRemoved = pruneExcludedArtifacts(standaloneDir);
+
+  return { standaloneDir, copied, envFilesRemoved, excludedRemoved, nativeAddon };
 }
 
 /** CLI entry: `node scripts/copy-static.mjs [projectDir]`. */
@@ -132,6 +140,11 @@ function main() {
   console.log(`[copy-static] copied: ${report.copied.join(", ")}`);
   console.log(
     `[copy-static] env files removed: ${report.envFilesRemoved.length > 0 ? report.envFilesRemoved.join(", ") : "none"}`,
+  );
+  console.log(
+    `[copy-static] unreachable trees removed: ${
+      report.excludedRemoved.length > 0 ? report.excludedRemoved.join(", ") : "none"
+    }`,
   );
   console.log(`[copy-static] native addon: ${relative(report.nativeAddon)}`);
 }

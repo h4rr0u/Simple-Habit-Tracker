@@ -32,4 +32,18 @@ describe("next.config desktop build flag", () => {
     expect(web.experimental?.serverActions?.bodySizeLimit).toBe("10mb");
     expect(web.output).toBe("standalone");
   });
+
+  it("excludes installers, sharp/libvips and TypeScript from the standalone trace", async () => {
+    const config = await loadConfig();
+    const patterns = config.outputFileTracingExcludes?.["/**"] ?? [];
+
+    expect(patterns).toEqual(
+      expect.arrayContaining([
+        "./installer/**",
+        "./node_modules/sharp/**",
+        "./node_modules/@img/**",
+        "./node_modules/typescript/**",
+      ]),
+    );
+  });
 });

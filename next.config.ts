@@ -16,6 +16,14 @@ const nextConfig: NextConfig = {
       "./desktop/**",
       "./data/**",
       "./backup/**",
+      // Traced through `process.cwd()` in the autostart route; the installer
+      // artifact stays a release-only output.
+      "./installer/**",
+      // Build-time/optimizer-only trees: no route uses `next/image`, and the
+      // standalone server embeds its config instead of transpiling next.config.ts.
+      "./node_modules/sharp/**",
+      "./node_modules/@img/**",
+      "./node_modules/typescript/**",
     ],
   },
   experimental: {

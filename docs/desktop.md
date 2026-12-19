@@ -68,7 +68,11 @@ It runs `npm ci`, `npm run build`, then `copyStandalone()` from
 under Node 22 (ABI check), and stages the runtime as a separate
 `desktop/runtime/package` folder so the default bot output
 `desktop/runtime/bot.mjs` cannot race. Before Tauri runs, the stage is scanned:
-any `.env*`, `*.db`/`*.sqlite*` or `.git` folder is a hard error.
+any `.env*`, `*.db`/`*.sqlite*` or `.git` folder is a hard error, and the
+unreachable `installer/`, `sharp`/`@img` (libvips) and `typescript` trees are
+pruned and re-checked (`scripts/runtime-contents.mjs`) because no route uses
+`next/image` and the standalone server embeds its config. Installer artifacts
+still land in `installer/` separately.
 
 Only `next build` gets its own environment: `DATABASE_URL=:memory:` and
 `RUN_MIGRATIONS=0`, with any inherited `HABIT_*`, `MIGRATIONS_DIR` and
