@@ -500,11 +500,19 @@ function copyNodeRuntime(node) {
 function verifyInstaller() {
   const nsisDir = join(TAURI_TARGET_DIR, "release", "bundle", "nsis");
   if (!existsSync(nsisDir)) fail(`NSIS output folder is missing: ${nsisDir}`);
+  const version = releaseVersion();
   const installers = readdirSync(nsisDir).filter((name) => name.toLowerCase().endsWith(".exe"));
-  if (installers.length !== 1) {
-    fail(`Expected exactly one NSIS installer in ${nsisDir}, found ${installers.length}.`);
+  // Tauri leaves installers of earlier versions in the bundle folder; only the
+  // one named after the current version is a release artifact.
+  const current = installers.filter((name) => name.includes(`_${version}_`));
+  const filename = current.length === 1 ? current[0] : installers.length === 1 ? installers[0] : null;
+  if (!filename) {
+    fail(
+      `Expected one NSIS installer for ${version} in ${nsisDir}; ` +
+        `found ${installers.length} (${installers.join(", ") || "none"}).`,
+    );
   }
-  const installer = join(nsisDir, installers[0]);
+  const installer = join(nsisDir, filename);
   const size = statSync(installer).size;
   if (size >= MAX_INSTALLER_BYTES) {
     fail(`Installer is ${(size / 1024 / 1024).toFixed(1)} MB; the limit is 250 MB.`);

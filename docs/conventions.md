@@ -44,6 +44,9 @@
   hardcode user-facing strings.
 - The client language is stored in localStorage and exposed through
   `useLanguage()` (`src/components/language-provider.tsx`).
+- English is the default (`DEFAULT_LANGUAGE` in `src/lib/ui-language.ts`) and is
+  the only dictionary in the initial client bundle; Russian is fetched with a
+  dynamic import on first selection. Keep both dictionaries key-identical.
 - Server-rendered exports cannot read localStorage: pass `?lang=ru|en` and use
   `src/lib/report-i18n.ts`.
 

@@ -5,6 +5,78 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.0] - 2026-12-19
+
+This release keeps the app fast as history grows: profile and analytics metrics
+are computed in SQLite, raw check-ins are read only for the windows each screen
+shows, both pages are cached for 60 seconds with immediate invalidation, and the
+habits page loads the habit form and the unselected dictionary on demand. The
+desktop runtime ships without trees it never executes. English is now the
+default UI language. Metrics, streaks and levels are unchanged, existing data is
+preserved and no database migration is required.
+
+### Added
+
+- **SQL lifetime metrics** — XP, completed habit count, current streak and the
+  longest streak record are aggregated inside SQLite
+  (`src/db/profile-aggregates.ts`, `src/db/analytics-aggregates.ts`) instead of
+  being recomputed in JavaScript from every historical check-in row. The pure
+  engines in `src/lib/*` stay the oracle the integration tests compare against.
+  All-time longest streaks include today and the in-progress week, so the record
+  matches today's engine output.
+- **Shared current-streak walk** — the backward walk that finds the exact
+  current streak lives in `src/db/current-streak.ts` and stops at the first
+  uncovered gap, serving both the profile loader and the habits page.
+- **Analytics loader seam** — `src/app/analytics/analytics-data.ts` owns the
+  page's reads, so bounded loading and aggregate records are covered by a real
+  SQLite test seam.
+- **In-process page cache** — `src/lib/page-cache.ts` caches the `/profile` and
+  `/analytics` reads for 60 seconds. Successful habit, check-in, freeze and
+  import actions clear it immediately; writes from outside a request (such as
+  the Telegram bot) appear within the window. The cache is memory-only because
+  packaged desktop resources are read-only.
+- **Lazy habit form** — `src/components/lazy-habit-form-dialog.tsx` loads the
+  create/edit dialog through `next/dynamic` on first open, keeping
+  react-hook-form and Zod out of the `/habits` initial bundle. The wrapper stays
+  mounted after closing so the exit animation still plays.
+- **Lazy dictionaries** — English ships statically and Russian is fetched with a
+  dynamic import the first time it is selected (`src/lib/ui-language.ts`), with
+  the English copy shown until it lands.
+- **Runtime contents contract** — `scripts/runtime-contents.mjs` prunes the
+  `installer/` artifact, `sharp`/`@img` and `typescript` from the staged desktop
+  runtime, and the desktop build fails if any of them survives.
+
+### Changed
+
+- **English is the default UI language.** `getStoredLanguage()` returns `en`
+  unless an explicit choice is stored and never rewrites it, so existing Russian
+  users keep their selection; the pre-paint `html lang` attribute follows the
+  same rule.
+- **`/profile` and `/analytics` are no longer forced dynamic** — they read
+  through the 60-second cache instead of recomputing every aggregate on each
+  request.
+- **Bounded raw check-in reads** — analytics loads rows only back to its visible
+  windows (the selected 7/30/90-day period, the fixed 90-day correlation and
+  time-pattern blocks, and the 365-day heatmap, week-aligned when a weekly quota
+  needs its first full ISO week); negative clean days are generated from the
+  same bound. The habits page loads each card's today row and only the history
+  the current-streak walk needs.
+- **Leaner habit cards** — `HabitCardData` in `src/types/habits.ts` carries only
+  the fields a card renders or acts on, and the today lookup uses a map keyed by
+  date per habit instead of repeated array searches. Edit dialogs still receive
+  the full habit when opened.
+- **Smaller desktop runtime** — the Next trace no longer copies `installer/`
+  (followed through `process.cwd()`), `sharp`/`@img` (no route uses
+  `next/image`) or `typescript` into the standalone package.
+
+### Fixed
+
+- Desktop release builds no longer fail when
+  `src-tauri/target/release/bundle/nsis` still holds an installer from an
+  earlier version: `verifyInstaller()` now selects the installer named after the
+  version in `tauri.conf.json` instead of requiring the folder to contain
+  exactly one executable.
+
 ## [1.6.0] - 2026-12-18
 
 This release replaces the flat interface with the "Bento Glass" liquid-glass
@@ -246,6 +318,7 @@ start.
 
 - Initial release.
 
+[1.7.0]: https://github.com/h4rr0u/Simple-Habit-Tracker/releases/tag/v1.7.0
 [1.6.0]: https://github.com/h4rr0u/Simple-Habit-Tracker/releases/tag/v1.6.0
 [1.5.0]: https://github.com/h4rr0u/Simple-Habit-Tracker/releases/tag/v1.5.0
 [1.4.0]: https://github.com/h4rr0u/Simple-Habit-Tracker/releases/tag/v1.4.0

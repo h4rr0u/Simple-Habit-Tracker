@@ -16,7 +16,7 @@ Telegram bot. Everything runs on your machine: SQLite storage, no accounts, no c
 
 [![Support](https://img.shields.io/badge/💖_Support_the_author-FF5E5B?style=for-the-badge)](https://www.donationalerts.com/r/h4rr0u)
 
-**Current version: v1.6.0**
+**Current version: v1.7.0**
 
 ## Contents
 
@@ -90,7 +90,11 @@ palettes (violet, emerald, orange, rose). Everything is switchable in
 - **Windows desktop app (Tauri)** — a native shell that bundles the web build, runs the optional bot as a managed sidecar and supports autostart.
 - **Windows launchers** — `legacy\start.bat`, `legacy\update.bat` and optional launch at login.
 - **JSON backups** — one-click export/import of all data for backups and migration.
-- **English and Russian UI** — switch the language in Settings at any time.
+- **English and Russian UI** — English by default; switch the language in
+  Settings at any time.
+- **Fast with long history** — profile and analytics metrics are computed in
+  SQLite, only visible date windows are loaded and both pages are cached for 60
+  seconds, so years of check-ins do not slow the app down.
 - **DonationAlerts link** — an optional support card and bot button.
 
 ## Tech stack
@@ -110,7 +114,7 @@ Open the [Releases page](https://github.com/h4rr0u/Simple-Habit-Tracker/releases
 and download the installer from the latest release:
 
 ```
-Habit Tracker_1.6.0_x64-setup.exe
+Habit Tracker_1.7.0_x64-setup.exe
 ```
 
 ### Step 2. Run it

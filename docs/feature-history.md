@@ -438,3 +438,36 @@
   `src/app/motion-polish-contract.test.ts` plus the existing glass, dashboard,
   sidebar, splash-phase and icon-pipeline contracts.
 
+- **Bounded history, SQL aggregates and lean delivery** — Profile and analytics
+  no longer transfer the whole check-in history. Lifetime metrics (XP,
+  completed count, current streak, longest streak record) are aggregated in
+  SQLite (`src/db/profile-aggregates.ts`, `src/db/analytics-aggregates.ts`) and
+  the analytics page reads raw rows only back to its visible windows: the
+  selected 7/30/90-day period, the fixed 90-day correlation/time-pattern blocks
+  and the 365-day heatmap, aligned back to the Monday of its first ISO week when
+  a weekly quota needs the whole week. The exact current-streak backward walk
+  was extracted to `src/db/current-streak.ts` (it stops at the first uncovered
+  gap) and now serves both the profile loader and `habits-data.ts`, which sends
+  each card only the fields it renders or acts on (`HabitCardData` in
+  `src/types/habits.ts`) plus today's row. `/profile` and `/analytics` stopped
+  being forced-dynamic and read through `src/lib/page-cache.ts`: an in-process
+  60-second read-through cache (memory-only, because the packaged desktop
+  resources are read-only) that successful habit, check-in, freeze and import
+  actions clear immediately, with a generation counter so an in-flight load
+  cannot repopulate stale data; Telegram-bot writes surface within the window.
+  The habit form loads through `next/dynamic` (`lazy-habit-form-dialog.tsx`)
+  on first open, keeping react-hook-form and Zod out of the `/habits` bundle,
+  while the wrapper stays mounted after closing for the exit animation. English
+  became the default language (`DEFAULT_LANGUAGE` in `src/lib/ui-language.ts`)
+  and the only dictionary in the client bundle: `getStoredLanguage()` never
+  rewrites a stored choice, Russian is fetched on demand with the English copy
+  shown meanwhile, and a failed fetch falls back to the dictionary in memory.
+  Desktop packaging now drops what the runtime never executes —
+  `scripts/runtime-contents.mjs` prunes the `installer/` artifact (traced
+  through `process.cwd()` in the autostart route), `sharp`/`@img` and
+  `typescript`, and `scripts/build-desktop.mjs` hard-fails if any survive.
+  Tests: the profile/analytics/habits SQLite integration tests against the pure
+  engines, `page-cache.test.ts`, `ui-language.test.ts`,
+  `habit-form-lazy-contract.test.ts` and `runtime-contents.test.ts`. Decision
+  recorded in `docs/adr/0002-bounded-reads-and-sql-aggregates.md`.
+

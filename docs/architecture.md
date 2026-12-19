@@ -13,7 +13,7 @@ most for automated changes and records feature-level decisions.
 
 Habit Tracker is a **local-first** Next.js 15 (App Router) app. It stores data
 in SQLite (`better-sqlite3` + Drizzle) and ships an optional grammY Telegram
-bot. Current version: **v1.6.0**. Historical code-audit
+bot. Current version: **v1.7.0**. Historical code-audit
 reports keep their original draft numbering and are not renamed — that numbering
 was internal and does not describe the released version. Avoid adding heavy server-side
 dependencies (Puppeteer, headless browsers, cloud services) unless there is no
@@ -39,6 +39,20 @@ These patterns must not be re-implemented differently:
   `report.ts`). Reuse those engines; do not duplicate streak, schedule or
   completion math in components. Charts are client-only Recharts wrapped in
   `ssr: false` and coloured through `chart-theme.ts` CSS vars.
+- **Bounded reads, SQL aggregates** — page loaders read raw check-ins only for
+  visible windows (`src/app/profile/profile-data.ts`,
+  `src/app/analytics/analytics-data.ts`, `src/app/habits/habits-data.ts`) and
+  compute lifetime metrics such as XP and the longest streak record in SQLite
+  (`src/db/profile-aggregates.ts`, `src/db/analytics-aggregates.ts`). The exact
+  current-streak walk lives in `src/db/current-streak.ts`. The pure `src/lib/*`
+  engines remain the oracle the SQLite tests compare against — change the engine
+  first, then the SQL. Never reintroduce an unbounded history scan in a page
+  render.
+- **Page cache** — `/profile` and `/analytics` read through
+  `cachedPageData()` in `src/lib/page-cache.ts` (60-second TTL, memory-only
+  because packaged desktop resources are read-only). Successful Server Actions
+  call `invalidatePageCache()`; external writers rely on expiry. They are the
+  only pages without `export const dynamic = "force-dynamic"`.
 - **Motion** — every framer-motion preset lives in `src/lib/motion.ts`
   (`CARD_SPRING`, `PAGE_TRANSITION`, `DIALOG_SPRING`, `RING_SPRING`,
   `POP_SPRING`, the splash transitions and `GLOW_TRANSITION`); `useGlassMotion()`
