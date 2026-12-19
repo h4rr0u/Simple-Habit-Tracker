@@ -6,57 +6,47 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
 import en from "@/locales/en.json";
-import ru from "@/locales/ru.json";
 import { syncDesktopLanguage } from "@/lib/desktop-bridge";
+import {
+  DEFAULT_LANGUAGE,
+  LANGUAGE_STORAGE_KEY,
+  getStoredLanguage,
+  loadDictionary,
+  type Dictionary,
+  type Language,
+  type TranslationKey,
+} from "@/lib/ui-language";
 
 /**
  * Lightweight client-side i18n: a React context backed by the JSON
  * dictionaries in src/locales. The selected language lives in localStorage,
  * so URLs stay untouched and the choice survives a reload.
+ *
+ * English ships in the initial bundle; the other dictionary is fetched by
+ * `loadDictionary` the first time it is selected, so a brief loading state
+ * (previous copy still shown) is possible on that first switch.
  */
 
-/** localStorage key; keep in sync with the pre-paint script in app/layout.tsx. */
-export const LANGUAGE_STORAGE_KEY = "habit-tracker:language";
-
-export const dictionaries = { ru, en } as const;
-
-export type Language = keyof typeof dictionaries;
-export type TranslationKey = keyof typeof ru;
+export type { Language, TranslationKey } from "@/lib/ui-language";
+export {
+  DEFAULT_LANGUAGE,
+  LANGUAGE_OPTIONS,
+  LANGUAGE_STORAGE_KEY,
+} from "@/lib/ui-language";
 
 /** Values interpolated into `{placeholder}` slots of a translation. */
 export type TranslationVars = Record<string, string | number>;
-
-export const LANGUAGE_OPTIONS: Array<{ id: Language; label: string }> = [
-  { id: "ru", label: "Русский" },
-  { id: "en", label: "English" },
-];
-
-export const DEFAULT_LANGUAGE: Language = "ru";
-
-function isLanguage(value: unknown): value is Language {
-  return value === "ru" || value === "en";
-}
 
 function interpolate(template: string, vars?: TranslationVars): string {
   if (!vars) return template;
   return template.replace(/\{(\w+)\}/g, (match, name: string) =>
     name in vars ? String(vars[name]) : match
   );
-}
-
-/** Returns the stored language, falling back to the default. */
-export function getStoredLanguage(): Language {
-  if (typeof window === "undefined") return DEFAULT_LANGUAGE;
-  try {
-    const stored = window.localStorage.getItem(LANGUAGE_STORAGE_KEY);
-    return isLanguage(stored) ? stored : DEFAULT_LANGUAGE;
-  } catch {
-    return DEFAULT_LANGUAGE;
-  }
 }
 
 interface LanguageContextValue {
@@ -74,34 +64,63 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   // The server render and the first client render both use the default, so
   // hydration stays consistent; the stored choice is applied after mount.
   const [language, setLanguageState] = useState<Language>(DEFAULT_LANGUAGE);
+  const [dictionary, setDictionary] = useState<Dictionary>(en as Dictionary);
+  // Drops a late dictionary load when the user picked another language since.
+  const request = useRef(0);
+  // The language `dictionary` actually holds, so a failed load can fall back
+  // to copy we can render instead of claiming a language we cannot.
+  const loadedLanguage = useRef<Language>(DEFAULT_LANGUAGE);
 
-  useEffect(() => {
-    const stored = getStoredLanguage();
-    setLanguageState(stored);
-    document.documentElement.lang = stored;
-    // Keep the native tray / error copy in the same language. No-op in browser.
-    void syncDesktopLanguage(stored);
-  }, []);
-
-  const setLanguage = useCallback((next: Language) => {
+  /** Applies a language without persisting it (used for the stored choice). */
+  const applyLanguage = useCallback((next: Language) => {
     setLanguageState(next);
     document.documentElement.lang = next;
+    // Keep the native tray / error copy in the same language. No-op in browser.
     void syncDesktopLanguage(next);
-    try {
-      window.localStorage.setItem(LANGUAGE_STORAGE_KEY, next);
-    } catch {
-      // Private mode / disabled storage: the language still changes for this session.
-    }
+
+    const id = ++request.current;
+    void loadDictionary(next)
+      .then((loaded) => {
+        if (request.current !== id) return;
+        loadedLanguage.current = next;
+        setDictionary(loaded);
+      })
+      .catch(() => {
+        if (request.current !== id) return;
+        // Chunk failure: fall back to the dictionary already in memory. The
+        // stored choice is left untouched, so the next load retries it.
+        const fallback = loadedLanguage.current;
+        setLanguageState(fallback);
+        document.documentElement.lang = fallback;
+        void syncDesktopLanguage(fallback);
+      });
   }, []);
 
-  const value = useMemo<LanguageContextValue>(() => {
-    const dictionary = dictionaries[language] as Record<TranslationKey, string>;
-    return {
+  useEffect(() => {
+    applyLanguage(getStoredLanguage());
+  }, [applyLanguage]);
+
+  const setLanguage = useCallback(
+    (next: Language) => {
+      applyLanguage(next);
+      try {
+        window.localStorage.setItem(LANGUAGE_STORAGE_KEY, next);
+      } catch {
+        // Private mode / disabled storage: the language still changes for this session.
+      }
+    },
+    [applyLanguage]
+  );
+
+  const value = useMemo<LanguageContextValue>(
+    () => ({
       language,
       setLanguage,
-      t: (key, vars) => interpolate(dictionary[key] ?? ru[key] ?? key, vars),
-    };
-  }, [language, setLanguage]);
+      t: (key, vars) =>
+        interpolate(dictionary[key] ?? en[key] ?? key, vars),
+    }),
+    [dictionary, language, setLanguage]
+  );
 
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
 }

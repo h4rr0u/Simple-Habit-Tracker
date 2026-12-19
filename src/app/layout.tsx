@@ -54,7 +54,7 @@ document.documentElement.setAttribute("data-accent",accent);
 var density=localStorage.getItem("habit-tracker:density");
 if(density==="compact")document.documentElement.setAttribute("data-density","compact");
 var language=localStorage.getItem("habit-tracker:language");
-if(language==="ru"||language==="en")document.documentElement.lang=language;
+document.documentElement.lang=language==="ru"||language==="en"?language:"en";
 }catch(e){}`;
 
 export default function RootLayout({
@@ -63,7 +63,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="ru" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: appearanceInitScript }} />
       </head>
