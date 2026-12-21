@@ -1,4 +1,4 @@
-import { mkdirSync } from "node:fs";
+﻿import { mkdirSync } from "node:fs";
 import path from "node:path";
 
 import Database from "better-sqlite3";
@@ -49,7 +49,7 @@ migrate(db, { migrationsFolder: path.resolve("drizzle") });
 
 /* ----------------------------- determinism ----------------------------- */
 
-/** FNV-1a hash → uniform number in [0, 1). Stable across runs and Node versions. */
+/** FNV-1a hash â†’ uniform number in [0, 1). Stable across runs and Node versions. */
 function rand(seed: string): number {
   let hash = 2166136261;
   for (let i = 0; i < seed.length; i++) {
@@ -79,6 +79,8 @@ interface Slump {
 interface HabitSeed {
   name: string;
   description: string;
+  category: string;
+  tags: string[];
   type: HabitType;
   icon: string;
   color: string;
@@ -113,7 +115,9 @@ interface HabitSeed {
 const HABITS: HabitSeed[] = [
   {
     name: "Morning run",
-    description: "5 km before breakfast — the anchor habit of the day.",
+    description: "5 km before breakfast â€” the anchor habit of the day.",
+    category: "Health",
+    tags: ["morning", "cardio"],
     type: "binary",
     icon: "Dumbbell",
     color: "#3b82f6",
@@ -132,6 +136,8 @@ const HABITS: HabitSeed[] = [
   {
     name: "Read 30 min",
     description: "Fiction at night, non-fiction in the morning.",
+    category: "Learning",
+    tags: ["evening", "books"],
     type: "timed",
     icon: "BookOpen",
     color: "#8b5cf6",
@@ -150,6 +156,8 @@ const HABITS: HabitSeed[] = [
   {
     name: "Drink water",
     description: "Eight glasses, spread across the whole day.",
+    category: "Health",
+    tags: ["hydration", "daily"],
     type: "quantitative",
     icon: "GlassWater",
     color: "#06b6d4",
@@ -168,6 +176,8 @@ const HABITS: HabitSeed[] = [
   {
     name: "Meditate",
     description: "Ten quiet minutes, Monday / Wednesday / Friday.",
+    category: "Mindfulness",
+    tags: ["calm", "morning"],
     type: "binary",
     icon: "Brain",
     color: "#14b8a6",
@@ -181,7 +191,9 @@ const HABITS: HabitSeed[] = [
   },
   {
     name: "Pills",
-    description: "Three doses a day — morning, lunch and evening.",
+    description: "Three doses a day â€” morning, lunch and evening.",
+    category: "Health",
+    tags: ["routine", "daily"],
     type: "quantitative",
     icon: "Pill",
     color: "#f97316",
@@ -199,6 +211,8 @@ const HABITS: HabitSeed[] = [
   {
     name: "No sugar",
     description: "Skip desserts and sweetened drinks.",
+    category: "Health",
+    tags: ["nutrition", "diet"],
     type: "negative",
     icon: "Ban",
     color: "#ef4444",
@@ -213,6 +227,8 @@ const HABITS: HabitSeed[] = [
   {
     name: "Walk 10k steps",
     description: "Long walks on the weekend, short loops on weekdays.",
+    category: "Health",
+    tags: ["outdoors", "steps"],
     type: "quantitative",
     icon: "Footprints",
     color: "#eab308",
@@ -232,6 +248,8 @@ const HABITS: HabitSeed[] = [
   {
     name: "Practice guitar",
     description: "Three sessions a week, twenty minutes each.",
+    category: "Learning",
+    tags: ["music", "creative"],
     type: "timed",
     icon: "Music",
     color: "#ec4899",
@@ -248,6 +266,8 @@ const HABITS: HabitSeed[] = [
   {
     name: "Learn Spanish",
     description: "Duolingo plus a podcast on the commute.",
+    category: "Learning",
+    tags: ["language", "commute"],
     type: "timed",
     icon: "Star",
     color: "#0ea5e9",
@@ -264,6 +284,8 @@ const HABITS: HabitSeed[] = [
   {
     name: "No phone in bed",
     description: "Phone charges in the kitchen after 22:00.",
+    category: "Mindfulness",
+    tags: ["sleep", "evening"],
     type: "negative",
     icon: "Moon",
     color: "#64748b",
@@ -279,6 +301,8 @@ const HABITS: HabitSeed[] = [
   {
     name: "Journal",
     description: "A short entry every other evening.",
+    category: "Mindfulness",
+    tags: ["writing", "evening"],
     type: "binary",
     icon: "PenLine",
     color: "#a855f7",
@@ -293,6 +317,8 @@ const HABITS: HabitSeed[] = [
   {
     name: "Meal prep",
     description: "Cook once, eat well for three days.",
+    category: "Productivity",
+    tags: ["cooking", "nutrition"],
     type: "binary",
     icon: "Salad",
     color: "#84cc16",
@@ -549,6 +575,8 @@ async function main(): Promise<void> {
         schedule: seed.schedule,
         targetValue: seed.targetValue ?? null,
         unit: seed.unit ?? null,
+        category: seed.category,
+        tags: seed.tags,
         freezeBank: seed.freezeBank,
         // Lay the curated demo habits out row by row on the grid canvas.
         positionX: index % 4,

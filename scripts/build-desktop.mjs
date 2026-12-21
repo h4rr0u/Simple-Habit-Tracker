@@ -43,6 +43,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { copyStandalone } from "./copy-static.mjs";
 import { findExcludedArtifacts, pruneExcludedArtifacts } from "./runtime-contents.mjs";
+import { releaseAssetUrl } from "./updater-feed.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const DESKTOP_DIR = join(ROOT, "desktop");
@@ -606,7 +607,7 @@ function stageUpdaterFeed() {
   }
 
   const signature = readFileSync(join(nsisDir, artifact.signature), "utf8").trim();
-  const url = `${RELEASES_URL}/download/v${version}/${encodeURI(artifact.file)}`;
+  const url = releaseAssetUrl(RELEASES_URL, version, artifact.file);
   const feed = {
     version,
     pub_date: new Date().toISOString(),

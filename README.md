@@ -1,6 +1,6 @@
 
 
-https://github.com/user-attachments/assets/9931ff4d-c968-4e7f-b29e-a06a67911113
+▶ **[Watch the demo video](Screenshots/demo.mp4)** · **[Русские субтитры](Screenshots/demo-ru.mp4)** · [all screenshots](Screenshots/README.md)
 
 [🇬🇧 English](README.md) | [🇷🇺 Русский](README.ru.md)
 
@@ -45,18 +45,18 @@ the app actually shows. The Telegram bot is shown in its own section below.
 These captures are illustrative: they were taken in the **dark theme with the
 blue accent**, so they do not show the light theme or the other four accent
 palettes (violet, emerald, orange, rose). Everything is switchable in
-**Settings → Appearance**. How to reproduce the images is documented in
-[`docs/screenshots/README.md`](docs/screenshots/README.md).
+**Settings → Appearance**. Both demo videos and capture notes are listed in
+[`Screenshots/README.md`](Screenshots/README.md).
 
-| Dashboard                                          | Analytics                                    |
-| -------------------------------------------------- | -------------------------------------------- |
-| ![Dashboard](docs/screenshots/dashboard.png)       | ![Analytics](docs/screenshots/analytics.png) |
+| Dashboard                                    | Analytics                                     |
+| -------------------------------------------- | --------------------------------------------- |
+| ![Dashboard](Screenshots/01-dashboard.png)   | ![Analytics](Screenshots/04-analytics.png)    |
 
-| Habits                                    | Habit detail                                       |
-| ----------------------------------------- | -------------------------------------------------- |
-| ![Habits](docs/screenshots/habits.png)    | ![Habit detail](docs/screenshots/habit-detail.png) |
+| Habits                                  | Habit detail                                      |
+| --------------------------------------- | ------------------------------------------------- |
+| ![Habits](Screenshots/02-habits.png)    | ![Habit detail](Screenshots/03-habit-detail.png)  |
 
-![Settings](docs/screenshots/settings.png)
+![Settings](Screenshots/06-settings.png)
 
 ## Features
 

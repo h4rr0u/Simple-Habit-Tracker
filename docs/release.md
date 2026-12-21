@@ -29,7 +29,8 @@ follows on the next `cargo build` (a lock edit by hand is not a release step).
 1. `package.json` → `version` (canonical).
 2. `src-tauri/tauri.conf.json` → `version` — same value.
 3. `src-tauri/Cargo.toml` → `[package] version` — same value.
-4. `CHANGELOG.md` → dated `## [x.y.z]` section; tag `vx.y.z`.
+4. `CHANGELOG.md` → dated `## [x.y.z]` section; tag `x.y.z` (bare
+   version — the updater download URL uses it as-is).
 5. If `src-tauri/icons/icon.svg` changed, regenerate the icon set with
    `node scripts/build-ico.mjs` (PNGs, ICO and `src/app/favicon.ico`).
 6. `npm ci && npx tsc --noEmit && npm run lint && npm run test && npm run build`.
@@ -70,8 +71,11 @@ and signs the NSIS installer; the script then copies the signed
 `*_x64-setup.exe` + its `.sig` into `installer/` and writes
 `installer/latest.json` — `version` from `src-tauri/tauri.conf.json`, `pub_date`,
 and one `windows-x86_64` entry whose `url` is
-`.../releases/download/v<version>/<exe>` and whose `signature` embeds the
-base64 signature straight from the `.sig`. An unsigned build skips the feed and
+`.../releases/download/<version>/<exe>` and whose `signature` embeds the
+base64 signature straight from the `.sig`. The tag is the bare version (no
+leading `v`), and GitHub stores the NSIS file name with spaces replaced by dots
+(`Habit Tracker_...exe` → `Habit.Tracker_...exe`); `scripts/updater-feed.mjs`
+builds the URL in that published form. An unsigned build skips the feed and
 logs it, so a release can never publish an unverifiable `latest.json`.
 
 Upload these **three** files to the GitHub Release: `*_x64-setup.exe`,
